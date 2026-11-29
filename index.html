@@ -476,8 +476,11 @@
   .grow-chev,.gcollapse{flex:none;color:var(--faint);font-size:13px}
   .gcollapse{margin-left:auto;padding-left:8px}
   .grow-cb{width:24px;height:24px;flex:none;margin:0}
-  .grow-mv{display:flex;gap:6px;flex:none}
-  .grow-mv .icon-btn{width:36px;height:36px;font-size:16px}
+  .grow-mv{display:flex;flex-direction:column;gap:2px;flex:none}
+  .grow-mv button{width:38px;height:30px;border:none;border-radius:8px;background:var(--surface-1,#f4f1ea);color:var(--ink);font-size:15px;padding:0}
+  .grow-mv button:disabled{opacity:.3}
+  .grow-flash{animation:growflash 1.2s ease-out}
+  @keyframes growflash{0%{background:var(--accent-soft,#fde9d9)}100%{background:var(--surface)}}
   .goal-card .row1{display:flex;align-items:center}
   .goal-remind{margin-top:10px;font-size:13px;color:#B8672A;background:var(--accent-soft);border-radius:8px;padding:6px 10px}
   .sortbar{display:flex;gap:8px;margin:0 0 8px}
@@ -764,7 +767,6 @@
       <div style="display:flex;align-items:center;gap:8px;margin:0 0 10px">
         <label style="font-size:13px;color:var(--muted)">年度</label>
         <select id="goalYearFilter" style="flex:none;padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff"></select>
-        <button type="button" id="goalSortBtn" class="icon-btn" style="margin-left:auto">整理順序</button>
       </div>
       <div id="goalList"></div>
     </section>
@@ -877,7 +879,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-90";
+const BUILD_ID = "1009-92";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1942,7 +1944,7 @@ $("navCal").addEventListener("click", ()=>switchTab("cal"));
 $("navOverview").addEventListener("click", ()=>{ if(!canAdvanced()){ showUpgrade("總覽回顧"); return; } switchTab("overview"); });
 $("navShop").addEventListener("click", ()=>switchTab("shop"));
 $("navGoals").addEventListener("click", ()=>switchTab("goals"));
-function switchTab(t){ window._msAddId=null;
+function switchTab(t){ window._msAddId=null; if(t!=="goals") window._goalOpen=null;
   $("tabCal").classList.toggle("hidden", t!=="cal");
   $("tabOverview").classList.toggle("hidden", t!=="overview");
   $("tabShop").classList.toggle("hidden", t!=="shop");
@@ -3474,7 +3476,6 @@ function deleteRecord(id, title, occDate){
    ============================================================ */
 $("addGoalBtn").addEventListener("click", ()=>{ openGoalForm(null); });
 if($("goalYearFilter")) $("goalYearFilter").addEventListener("change", renderGoals);
-if($("goalSortBtn")) $("goalSortBtn").addEventListener("click", function(){ window._goalSort=!window._goalSort; renderGoals(); });
 function moveGoal(id, dir){           // 在同一年、未完成的目標之間上移／下移：整排重新編號，只寫有變的
   const yr=new Date().getFullYear();
   const all=Object.entries(state.goals||{}).map(([k,g])=>normalizeGoal(Object.assign({id:k},g)));
@@ -3703,14 +3704,8 @@ function renderGoals(){
     ov.textContent=((yf&&yf!=="all")?yf+" 年 ":"全部 ")+arr.length+" 個目標，已達成 "+nd+" 個"+(pcts.length?"，平均達成 "+Math.round(pcts.reduce((a,b)=>a+b,0)/pcts.length)+"%":"");
     wrap.appendChild(ov); }
   const active=arr.filter(g=>!isDone(g)), finished=arr.filter(isDone);
-  const _sb=$("goalSortBtn"); if(_sb){ _sb.textContent=window._goalSort?"完成":"整理順序"; _sb.style.display=(active.length>1||window._goalSort)?"":"none"; }
-  active.forEach(g=>{
-    if(window._goalSort){            // 整理順序：只顯示一行，右邊 ↑ ↓
-      const r=goalRow(g,true);
-      r.querySelectorAll("[data-mv]").forEach(b=>b.addEventListener("click",e=>{ e.stopPropagation(); moveGoal(g.id,Number(b.getAttribute("data-mv"))); }));
-      wrap.appendChild(r); return;
-    }
-    wrap.appendChild(window._goalOpen===g.id ? goalOpenCard(g) : goalRow(g)); });
+  active.forEach((g,k)=>{
+    wrap.appendChild(window._goalOpen===g.id ? goalOpenCard(g) : goalRow(g, active.length>1 ? {first:k===0,last:k===active.length-1} : null)); });
   if(finished.length){
     const open=!!window._goalsDoneOpen || active.length===0;
     const head=document.createElement("button");
@@ -3728,7 +3723,7 @@ function goalOpenCard(g){             // 展開的完整卡片：點標題那一
     r1.addEventListener("click",e=>{ e.stopPropagation(); window._goalOpen=null; renderGoals(); }); }
   return c;
 }
-function goalRow(g, sorting){         // 收合的一行：名稱、一句狀況、進度、提醒
+function goalRow(g, arrows){         // 收合的一行：名稱、一句狀況、進度、提醒
   const col=catColor(g.category), esc2=esc;
   let line="", pct=null, tickBox="", badge="";
   try{
@@ -3754,11 +3749,11 @@ function goalRow(g, sorting){         // 收合的一行：名稱、一句狀況
   const row=document.createElement("div"); row.className="goal-row";
   row.innerHTML='<div class="grow-bar" style="background:'+col+'"></div><div class="grow-main"><div class="grow-title">'+esc(g.title)+'</div>'+(line?'<div class="grow-line">'+esc(line)+'</div>':'')+'</div>'
     +badge+(pct!=null?'<span class="grow-pct">'+pct+'%</span>':'')+tickBox
-    +(sorting?'<span class="grow-mv"><button type="button" class="icon-btn" data-mv="-1" aria-label="上移">↑</button><button type="button" class="icon-btn" data-mv="1" aria-label="下移">↓</button></span>':'<span class="grow-chev">▾</span>');
-  if(!sorting){
-    row.addEventListener("click",e=>{ if(e.target.closest(".grow-cb")) return; window._goalOpen=g.id; window._taskAdd=null; renderGoals(); });
-    const cb=row.querySelector(".grow-cb"); if(cb) cb.addEventListener("change",()=>toggleMilestone(g.id,0));
-  }
+    +(arrows?'<span class="grow-mv"><button type="button" data-mv="-1" aria-label="上移"'+(arrows.first?' disabled':'')+'>↑</button><button type="button" data-mv="1" aria-label="下移"'+(arrows.last?' disabled':'')+'>↓</button></span>':'<span class="grow-chev">▾</span>');
+  if(window._goalFlash===g.id){ row.classList.add("grow-flash"); window._goalFlash=null; }
+  row.addEventListener("click",e=>{ if(e.target.closest(".grow-cb,.grow-mv")) return; window._goalOpen=g.id; window._taskAdd=null; renderGoals(); });
+  const cb=row.querySelector(".grow-cb"); if(cb) cb.addEventListener("change",()=>toggleMilestone(g.id,0));
+  row.querySelectorAll("[data-mv]").forEach(b=>b.addEventListener("click",e=>{ e.stopPropagation(); window._goalFlash=g.id; moveGoal(g.id,Number(b.getAttribute("data-mv"))); }));
   return row;
 }
 function _ordOf(g){ return g.order!=null?Number(g.order):(g.createdAt||0); }
@@ -3972,7 +3967,8 @@ function openGoalRecord(id, edit){          // 更新數值：新增和修改共
   if($("gr_last")) $("gr_last").addEventListener("click", function(){ closeSheet(); openGoalRecord(id,{mi:mi0, ei:lg0.length-1}); });
   const vi=$("gr_v")||$("gr_f0"); if(vi && !edit){ vi.focus(); if(vi.select) vi.select(); }      // 修改時不自動跳鍵盤，才看得到上面的刪除
 }
-function openGoalDetail(id){                // 詳情：只負責看（圖表＋歷史）；點歷史那一筆＝修改
+function openGoalDetail(id){
+  if(window._goalOpen){ window._goalOpen=null; try{ renderGoals(); }catch(e){} }                // 詳情：只負責看（圖表＋歷史）；點歷史那一筆＝修改
   const raw=state.goals[id]; if(!raw) return;
   const g=normalizeGoal(raw); if(g.type!=="number") return;
   const multi=_gMulti(g), unit=esc(g.unit||"");
@@ -4107,7 +4103,7 @@ function syncNumUI(){
   $("g_tofields").style.display=(kind==="last"&&!fm)?"":"none";
   $("g_single").style.display=(multi||fm)?"none":"";
   const _cb=$("g_curbox"); if(_cb){ _cb.style.display=(!_goalEditing && kind==="last" && !multi && !fm)?"":"none";      // 新增數字目標：順便填現在的數字，不用再按一次記錄
-    const _P=GOAL_PRESETS[goalPreset]; const _l=$("g_curlabel"); if(_l) _l.textContent=((_P&&_P.rec)||"現在的數字")+"（選填）"; }
+    const _P=GOAL_PRESETS[goalPreset]; const _ci=$("g_cur"); if(_ci) _ci.placeholder=(_P&&_P.rec)||""; const _ar=$("g_arrow"); if(_ar) _ar.style.display=_cb.style.display==="none"?"none":""; }
   if(list) renderMsEditor();
   if(fm) renderFieldEditor();
   renderMemEditor();
@@ -4123,9 +4119,10 @@ function lockUI(){          // 內建目標：名稱、單位、記錄項目鎖�
 }
 function renderFieldEditor(){
   const box=$("g_fieldlist"); if(!box) return;
-  const lk=_goalLocked();
-  box.innerHTML=goalFields.map((f,i)=>'<div class="mem-edit"><input data-fn="'+i+'" autocomplete="off" value="'+esc(f.name)+'"'+(lk?' readonly style="flex:1.2;background:var(--surface-1,#f1f1f1)"':' placeholder="項目名稱（例：'+(["收縮","舒張","心跳"][i]||"項目")+'）" style="flex:1.2"')+'><input data-ft="'+i+'" type="number" step="any" value="'+(f.target!=null?f.target:"")+'" placeholder="目標值" style="flex:1">'+(lk?'':'<button type="button" class="ms-del" data-fdel="'+i+'">✕</button>')+'</div>').join("");
+  const lk=_goalLocked(), showCur=!_goalEditing && !($("g_multi")||{}).checked;
+  box.innerHTML=goalFields.map((f,i)=>'<div class="mem-edit"><input data-fn="'+i+'" autocomplete="off" value="'+esc(f.name)+'"'+(lk?' readonly style="flex:1.2;background:var(--surface-1,#f1f1f1)"':' placeholder="'+(["收縮","舒張","心跳"][i]||"項目")+'" style="flex:1.3;min-width:0"')+'>'+(showCur?'<input data-fc="'+i+'" type="number" step="any" inputmode="decimal" value="'+(f.cur!=null?f.cur:"")+'" placeholder="現在" style="flex:1;min-width:0">':'')+'<input data-ft="'+i+'" type="number" step="any" value="'+(f.target!=null?f.target:"")+'" placeholder="目標值" style="flex:1;min-width:0">'+(lk?'':'<button type="button" class="ms-del" data-fdel="'+i+'">✕</button>')+'</div>').join("");
   box.querySelectorAll("[data-fn]").forEach(inp=>inp.addEventListener("input",function(){ goalFields[Number(this.getAttribute("data-fn"))].name=this.value; }));
+  box.querySelectorAll("[data-fc]").forEach(inp=>inp.addEventListener("input",function(){ goalFields[Number(this.getAttribute("data-fc"))].cur=this.value; }));
   box.querySelectorAll("[data-ft]").forEach(inp=>inp.addEventListener("input",function(){ goalFields[Number(this.getAttribute("data-ft"))].target=this.value; }));
   box.querySelectorAll("[data-fdel]").forEach(b=>b.addEventListener("click",function(){
     goalFields.splice(Number(this.getAttribute("data-fdel")),1);
@@ -4153,6 +4150,7 @@ function _unitSelect(cur){
   return h;
 }
 function openGoalForm(goal){
+  if(window._goalOpen){ window._goalOpen=null; try{ renderGoals(); }catch(e){} }
   if(!canAdvanced()){ showUpgrade(goal?"編輯目標":"新增目標"); return; }
   const isEdit=!!goal; const g=goal?normalizeGoal(goal):{};
   goalPreset=isEdit?(g.preset||null):null; _goalEditing=isEdit;
@@ -4179,12 +4177,14 @@ function openGoalForm(goal){
       '</select></div>'+
     '</div>'+
     '<div id="g_numbox"'+(kind==="list"?' style="display:none"':'')+'>'+
-      '<div class="two">'+
-        '<div class="field" id="g_single"'+(multi?' style="display:none"':'')+'><label>目標值<span id="g_unitnote" style="color:var(--faint,#999)"></span></label><input id="g_target" type="number" step="any" value="'+t0+'"></div>'+
-        '<div class="field" id="g_unitbox"><label>單位</label>'+_unitSelect(g.unit||"")+'</div>'+
+      '<div class="field" id="g_unitbox"><label>單位</label>'+_unitSelect(g.unit||"")+'</div>'+
+      '<div style="display:flex;align-items:flex-end;gap:8px">'+
+        '<div class="field" id="g_curbox" style="display:none;flex:1;min-width:0"><label id="g_curlabel">現在（選填）</label><input id="g_cur" type="number" step="any" inputmode="decimal" autocomplete="off"></div>'+
+        '<span id="g_arrow" style="display:none;padding-bottom:24px;color:var(--muted)">→</span>'+
+        '<div class="field" id="g_single" style="flex:1;min-width:0'+(multi?';display:none':'')+'"><label>目標值<span id="g_unitnote" style="color:var(--faint,#999)"></span></label><input id="g_target" type="number" step="any" value="'+t0+'"></div>'+
       '</div>'+
-      '<div class="field" id="g_curbox" style="display:none"><label id="g_curlabel">現在的數字（選填）</label><input id="g_cur" type="number" step="any" inputmode="decimal" autocomplete="off"></div>'+
-      '<div id="g_fieldsbox" style="display:none"><div class="label-row"><label>每次記錄的項目與目標值</label><span class="manage-link" id="g_addfield">＋ 再加一項</span></div><div id="g_fieldlist"></div></div>'+
+      '<div id="g_tofields" style="display:none;margin:-2px 0 12px"><span class="manage-link" id="g_tofields_btn">＋ 再加一項（例如血壓再加舒張）</span></div>'+
+      '<div id="g_fieldsbox" style="display:none"><div class="label-row"><label>項目（現在值、目標值）</label><span class="manage-link" id="g_addfield">＋ 再加一項</span></div><div id="g_fieldlist"></div></div>'+
     '</div>'+
     '<div id="g_msbox"'+(kind==="list"?"":' style="display:none"')+'>'+
       '<div class="label-row"><label>階段 <span style="color:var(--faint,#999);font-weight:400">期限（選填）</span></label><span class="manage-link" id="g_addms">＋ 加一個</span></div>'+
@@ -4194,7 +4194,6 @@ function openGoalForm(goal){
       '<div class="field" id="g_remindbox"><label>多久記錄一次（選填）</label><select id="g_remind"><option value="">不提醒</option><option value="day"'+(g.remind==="day"?" selected":"")+'>每天</option><option value="week"'+(g.remind==="week"?" selected":"")+'>每週</option><option value="month"'+(g.remind==="month"?" selected":"")+'>每月</option></select></div>'+
     '<button type="button" class="btn-ghost" id="g_moretoggle" style="width:100%;margin:2px 0 10px">'+(moreOpen?"收起 ▴":"更多選項 ▾")+'</button>'+
     '<div id="g_more"'+(moreOpen?'':' style="display:none"')+'>'+
-      '<div id="g_tofields" style="display:none;margin:-2px 0 10px"><span class="manage-link" id="g_tofields_btn">＋ 一次記多個數字（例如血壓：收縮、舒張）</span></div>'+
       '<div id="g_multibox"'+(kind==="list"?' style="display:none"':'')+'>'+
         '<div class="toggle-row"><span>多人（各自記錄）</span><label class="switch"><input type="checkbox" id="g_multi"'+(multi?" checked":"")+'><span class="slider"></span></label></div>'+
         '<div id="g_membersbox"'+(multi?'':' style="display:none"')+'>'+
@@ -4233,8 +4232,8 @@ function openGoalForm(goal){
   if(window._gMenuClose) $("sheet").removeEventListener("click", window._gMenuClose);
   window._gMenuClose=function(e){ const m=$("g_premenu"); if(m && m.style.display!=="none" && !e.target.closest("#g_premenu,#g_prebtn")) m.style.display="none"; };
   $("sheet").addEventListener("click", window._gMenuClose);
-  $("g_tofields_btn").addEventListener("click", function(){ goalFields=[{name:"",target:""},{name:"",target:""}]; syncNumUI(); });
-  $("g_addfield").addEventListener("click", function(){ if(goalFields.length>=3){ toast("最多 3 項"); return; } goalFields.push({name:"",target:""}); syncNumUI(); });
+  $("g_tofields_btn").addEventListener("click", function(){ const t=(($("g_target")||{}).value||""), c=(($("g_cur")||{}).value||""); goalFields=[{name:"",target:t,cur:c},{name:"",target:"",cur:""}]; syncNumUI(); });
+  $("g_addfield").addEventListener("click", function(){ if(goalFields.length>=3){ toast("最多 3 項"); return; } goalFields.push({name:"",target:"",cur:""}); syncNumUI(); });
   $("g_moretoggle").addEventListener("click", function(){
     const bx=$("g_more"), on=bx.style.display==="none";
     bx.style.display=on?"":"none"; this.textContent=on?"收起 ▴":"更多選項 ▾";
@@ -4348,6 +4347,12 @@ function saveGoal(id, prev){
     if(!id && !multi && !fm && kind==="last"){          // 新增時填了現在的數字 → 直接成為第一筆記錄
       const cv=(($("g_cur")||{}).value||"").trim();
       if(cv!=="" && !isNaN(Number(cv))) mem[0].log=(mem[0].log||[]).concat([{d:ymd(new Date()),v:Number(cv)}]);
+    }
+    if(!id && !multi && fm){                              // 新增多項目：填了現在值 → 成為第一筆記錄（要每項都填）
+      const ff=goalFields.filter(f=>(f.name||"").trim()), cv=ff.map(f=>(f.cur==null?"":String(f.cur).trim()));
+      const some=cv.some(x=>x!==""), all=cv.every(x=>x!==""&&!isNaN(Number(x)));
+      if(some && !all){ toast("現在值要每項都填，或都不填"); return; }
+      if(all){ const e={d:ymd(new Date()),v:Number(cv[0])}; if(cv[1]!=null) e.v2=Number(cv[1]); if(cv[2]!=null) e.v3=Number(cv[2]); mem[0].log=(mem[0].log||[]).concat([e]); }
     }
     if(goalPreset==="save") mem.forEach(m=>{ m.start=0; });            // 存錢從 0 算起
     Object.assign(data,{ type:"number", mode:kind, members:mem.map(_cleanMember), fields:fields, unit:($("g_unit").value||"").trim()||null, milestones:null, preset:_goalLocked()?goalPreset:null });
