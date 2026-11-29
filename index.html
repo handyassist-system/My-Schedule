@@ -295,15 +295,12 @@
   .urg-badge{font-size:13px;flex:none;line-height:1}
   .card.urgent-card{box-shadow:0 0 0 1.5px rgba(239,68,68,.45),var(--shadow)}
   /* ── 記事表單：待辦／純紀錄、何時區塊、更多選項 ── */
-  .kind-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .field .kind-pick label.kind-opt{display:grid;grid-template-columns:auto 1fr;align-items:center;
-    gap:8px;padding:10px 11px;border:1px solid var(--line);border-radius:12px;background:var(--bg);
-    cursor:pointer;font-size:14px;margin:0;color:var(--ink);font-weight:400}
-  .field .kind-pick label.kind-opt input[type=radio]{width:17px;height:17px;padding:0;margin:0;border-radius:50%}
-  .kind-opt span{display:block;line-height:1.3}
-  .kind-opt b{display:block;font-size:14px;font-weight:700;color:var(--ink)}
-  .kind-opt small{display:block;color:var(--muted);font-size:12px;margin-top:2px;font-weight:400}
-  .kind-opt:has(input:checked){border-color:var(--accent,#5B8DEF);background:rgba(91,141,239,.07)}
+  .kind-pick{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+  .field .kind-pick label.kind-opt{display:block;text-align:center;padding:9px 6px;margin:0;cursor:pointer;
+    font-size:14px;font-weight:600;color:var(--muted);position:relative}
+  .field .kind-pick label.kind-opt input[type=radio]{position:absolute;opacity:0;width:1px;height:1px;margin:0;padding:0}
+  .kind-opt:has(input:checked){background:rgba(91,141,239,.12);color:var(--primary)}
+  .kind-hint{font-size:12px;color:var(--muted);margin-top:5px}
 
   .whenbox{border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px;margin-bottom:13px;background:var(--bg)}
   .whenbox-title{font-size:13px;font-weight:700;color:var(--ink);margin-bottom:9px}
@@ -366,11 +363,11 @@
   select:disabled{background:var(--bg);color:var(--muted);opacity:1;cursor:not-allowed;border-style:dashed}
   #rec_subcatlock{color:var(--muted);font-weight:400;font-size:12px}
   .prod-manual{color:var(--primary);font-weight:600}
-  .iconpick{display:flex;flex-wrap:wrap;gap:7px}
-  .iconchip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-    width:62px;padding:8px 4px;border-radius:12px;background:var(--bg);border:1.5px solid transparent;
+  .iconpick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .iconchip{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:3px;
+    height:38px;padding:0 2px;border-radius:12px;background:var(--bg);border:1.5px solid transparent;
     color:var(--muted);font-size:12px;line-height:1.2;transition:all .12s}
-  .iconchip .ic{font-size:20px;line-height:1}
+  .iconchip .ic{font-size:16px;line-height:1}
   .iconchip .lb{white-space:nowrap}
   .iconchip.on{background:#EAF2FF;border-color:var(--primary);color:var(--primary);font-weight:600}
 
@@ -496,6 +493,7 @@
   .ms-addtask{border:0;background:transparent;color:var(--accent,#2563eb);font-size:13px;padding:4px 0}
   .g-seg{display:flex;gap:6px;margin-bottom:12px}
   .g-seg button{flex:1;border:1.5px solid var(--line);background:var(--surface);color:var(--sub);border-radius:10px;padding:8px;font-size:14px}
+  .dcap{font-size:12px;color:var(--muted);margin:0 0 3px 2px}
   .g-seg button small{display:block;font-size:11.5px;font-weight:400;color:var(--muted);margin-top:2px}
   .g-seg button.on{border-color:var(--accent,#2563eb);color:var(--accent,#2563eb);font-weight:600}
   .ms-marker-txt{font-size:13px;color:#4C1D95;line-height:1.4}
@@ -879,7 +877,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-92";
+const BUILD_ID = "1009-100";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1182,7 +1180,7 @@ function showDeviceLimit(email, plan, limit){
     '<div class="overlay" id="ovl" style="align-items:center"><div class="sheet" id="sheet" style="border-radius:20px;max-width:400px;margin:0 16px;padding:24px 20px">'+
       '<div style="text-align:center;font-size:44px;line-height:1;margin-bottom:10px">📱</div>'+
       '<div style="text-align:center;font-size:18px;font-weight:900;color:#2E2E33">已達裝置上限</div>'+
-      '<div style="text-align:center;font-size:14px;color:#8A8A93;margin-top:8px;line-height:1.7">您目前的方案可在 <b style="color:#E8735C">'+limit+' 台裝置</b>使用。<br>若這是您的新手機，可登出其他裝置。</div>'+
+      '<div style="text-align:center;font-size:14px;color:#8A8A93;margin-top:8px;line-height:1.7">目前的方案可在 <b style="color:#E8735C">'+limit+' 台裝置</b>使用。<br>若這是新手機，可登出其他裝置。</div>'+
       '<button id="dlKick" style="width:100%;border:none;background:#3E9B8E;color:#fff;border-radius:12px;padding:14px;font-size:15px;font-weight:800;margin-top:18px">這是我的新裝置，登出其他裝置</button>'+
       (isFull?'':'<div style="text-align:center;margin-top:16px;padding-top:16px;border-top:1px solid #EFEAE2"><div style="font-size:13px;color:#8A8A93;margin-bottom:10px">想和家人一起使用？</div>'+
       '<button id="dlUp" style="width:100%;border:none;background:#E8735C;color:#fff;border-radius:12px;padding:13px;font-size:15px;font-weight:800">升級完整版，最多 3 台裝置</button></div>')+
@@ -1642,7 +1640,7 @@ function maybeNotifyToday(force){
   var all=_todayTimedEvents();                                     // 今天未完成(含逾期/無時間)
   var AL={exp:[],soon:[],arrive:[]};   // 通知只提醒當日行程；過期／到貨／待買進畫面看上方標籤
   var extra=[];
-  var _gd=_goalDueToday(); if(_gd.length) extra.push('達標日：'+_gd.join('、'));
+  var _gd=_goalDueToday(); if(_gd.length) extra.push('今天是結束日：'+_gd.join('、'));
   var _gr=_goalRemindToday(); if(_gr.length) extra.push('該記錄：'+_gr.join('、'));
   if(AL.exp.length) extra.push('已過期：'+_attnNames(AL.exp));
   if(AL.soon.length) extra.push('快到期：'+_attnNames(AL.soon));
@@ -1870,13 +1868,18 @@ function stockNeedCardEl(r){
   card.innerHTML='<button class="check" data-check title="買到了"></button>'+
     '<div class="body"><div class="row1"><span class="name">'+esc(r.title)+'</span></div>'+
     '<div class="meta"><span>📦 庫存待買</span>'+(k[1]?' <span>'+k[2]+' '+esc(k[1])+'</span>':'')+'</div></div>'+
-    '<div class="acts"><button class="icon-btn" data-edit title="編輯（下單、價格…）">✏️</button><button class="icon-btn" data-del title="取消待買">✕</button></div>';
+    '';
   card.querySelector("[data-check]").addEventListener("click", function(){ openStockBuy(r._stk); });
-  card.querySelector("[data-edit]").addEventListener("click", function(){      // 編輯＝轉成一筆正式採購（可設已下單、到貨日、價格），買到後一樣會恢復庫存
-    if(!canAdvanced()){ showUpgrade("採購清單"); return; }
-    openRecordForm({ category:"shopping", title:r.title, subcategory:r.subcategory, stk:r.kind, qty:1 }, {}, true);
+  bindTapEdit(card, function(){      // 點卡片：設下單、到貨日、價格（轉成一筆正式採購，買到後一樣會恢復庫存），或取消待買
+    openSheet(r.title, '<button type="button" class="btn-secondary" id="sn_edit" style="margin-top:0">設下單、到貨日、價格</button>'+
+      '<button type="button" class="btn-danger" id="sn_del">取消待買</button>', null, null, "關閉");
+    $("sn_edit").addEventListener("click", function(){
+      if(!canAdvanced()){ closeSheet(); showUpgrade("待購清單"); return; }
+      closeSheet();
+      openRecordForm({ category:"shopping", title:r.title, subcategory:r.subcategory, stk:r.kind, qty:1 }, {}, true);
+    });
+    $("sn_del").addEventListener("click", function(){ closeSheet(); cancelStockNeed(r._stk, r.title); });
   });
-  card.querySelector("[data-del]").addEventListener("click", function(){ cancelStockNeed(r._stk, r.title); });
   return card;
 }
 const KIND_NAME_STK={food:"食材",med:"藥品",daily:"生活用品",kitchen:"廚房用品",appliance:"家電",other:"其他"};
@@ -2122,7 +2125,7 @@ function openCalManager(){
 
   // 四支 App 共通
   html+='<div class="set-list">'
-    + row('backupBtn','💾','資料備份')
+    + row('backupBtn','💾','資料備份', backupAgoHtml())
     + (_standalone ? '' : row('installFromSettings','📲','安裝到手機桌面'))
     + row('shareAppBtn','🔗','分享這個 App')
     + '</div>'
@@ -2184,7 +2187,7 @@ function shareApp(){
   var url="https://handyassist-system.github.io/My-Schedule/";
   var txt="📅 智在生活・生活管家\n\n"
     +"全家行事曆，一次搞定\n"
-    +"記事、提醒、採購、庫存都能管\n\n"
+    +"記事、提醒、待購、庫存都能管\n\n"
     +"🎁 首次登入享 21 天免費試用\n\n"
     +"⚠️ 複製網址以「Chrome 瀏覽器」開啟，即可安裝到桌面\n"
     +url;
@@ -2197,6 +2200,13 @@ function shareApp(){
     }catch(e){ alert(txt); }
   }
 }
+function backupAgoHtml(){        // 設定頁「資料備份」旁：上次備份幾天前，超過 30 天（或沒備份過）用橘字
+  var t=0; try{ t=Number(localStorage.getItem("lastBackupAt_life"))||0; }catch(e){}
+  if(!t) return '<span style="color:#E8735C;font-weight:600">還沒備份過</span>';
+  var d=Math.floor((Date.now()-t)/86400000);
+  var txt=d<=0?"今天備份":d+" 天前備份";
+  return d>30?'<span style="color:#E8735C;font-weight:600">'+txt+'</span>':txt;
+}
 function exportBackup(){
   // 備份匯出開放所有方案：那是使用者自己的資料，降級也要能帶走
   const data={ type:"calendar-backup", version:2, exportedAt:new Date().toISOString(),
@@ -2208,6 +2218,7 @@ function exportBackup(){
     a.href=url; a.download="行事曆備份_"+ymd(new Date()).replace(/-/g,"")+".json";
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url), 1500);
+    try{ localStorage.setItem("lastBackupAt_life", String(Date.now())); }catch(e){}
     toast("已匯出備份");
   }catch(e){ console.error(e); toast(failMsg("匯出", e)); }
 }
@@ -2309,11 +2320,11 @@ function goalMsForDay(dateStr){
       const n=Math.round((_ymdToDate(g.targetDate)-_ymdToDate(g.startDate))/86400000)+1;
       if(dateStr>=g.startDate && dateStr<g.targetDate){
         const k=Math.round((_ymdToDate(dateStr)-_ymdToDate(g.startDate))/86400000)+1;
-        if(dateStr===g.startDate) out.push({goalId:gid, msIdx:-1, goalTitle:g.title||"目標", text:"開始", label:"開始", done:false, tick:false});
+        if(dateStr===g.startDate) out.push({goalId:gid, msIdx:-1, goalTitle:g.title||"目標", text:"開始日", label:"開始日", done:false, tick:false});
         else if(n<=14) out.push({goalId:gid, msIdx:-1, goalTitle:g.title||"目標", text:"第 "+k+" 天", label:"第 "+k+" 天", done:false, tick:false});
       }
     }
-    if(g && g.targetDate===dateStr){ let dn=false; try{ dn=!!goalProgress(normalizeGoal(Object.assign({id:gid},g))).complete; }catch(e){} out.push({goalId:gid, msIdx:-1, goalTitle:g.title||"目標", text:g.startDate?"結束":"達標日", label:g.startDate?"結束":"達標日", done:dn, tick:!!(g.tick&&g.milestones&&g.milestones.length)}); }
+    if(g && g.targetDate===dateStr){ let dn=false; try{ dn=!!goalProgress(normalizeGoal(Object.assign({id:gid},g))).complete; }catch(e){} out.push({goalId:gid, msIdx:-1, goalTitle:g.title||"目標", text:"結束日", label:"結束日", done:dn, tick:!!(g.tick&&g.milestones&&g.milestones.length)}); }
   });
   return out;
 }
@@ -2364,6 +2375,10 @@ function bindTapMore(card){          // 點一下展開完整名稱，再點收�
   card.classList.add("tap-more");
   card.addEventListener("click", function(e){ if(e.target.closest("button,a,input,select,.acts,.ms-marker")) return; card.classList.toggle("open"); });
 }
+function bindTapEdit(card, fn){      // 點卡片開編輯（勾選、里程碑標記不算）
+  card.style.cursor="pointer";
+  card.addEventListener("click", function(e){ if(e.target.closest("button,a,input,select,.ms-marker")) return; fn(); });
+}
 function renderDayEvents(){
   const wrap=$("dayEvents");
   const _seen={};
@@ -2389,8 +2404,8 @@ function renderDayEvents(){
   const msHtml=msDay.map((x,k)=>{
     const tickIdx=(x.msIdx>=0)?x.msIdx:0;
     const lead=x.tick?'<input type="checkbox" class="ms-cb" data-calms="'+k+'"'+(x.done?" checked":"")+' aria-label="完成">':'<span class="ms-marker-ico">🎯</span>';
-    const sub=(x.msIdx>=0)?esc(x.goalTitle)+'　階段期限':esc(x.goalTitle)+'　'+(x.label||'達標日');
-    return '<div class="ms-marker'+(x.done?' ms-m-done':'')+'">'+lead+'<span class="ms-marker-txt"><b'+(x.done?' class="ms-done"':'')+'>'+esc(x.msIdx>=0?x.text:(x.tick?x.goalTitle:x.goalTitle))+'</b><br><span class="ms-sub">'+(x.msIdx>=0?sub:(x.label||'達標日'))+'</span></span></div>';
+    const sub=(x.msIdx>=0)?esc(x.goalTitle)+'　階段期限':esc(x.goalTitle)+'　'+(x.label||'結束日');
+    return '<div class="ms-marker'+(x.done?' ms-m-done':'')+'">'+lead+'<span class="ms-marker-txt"><b'+(x.done?' class="ms-done"':'')+'>'+esc(x.msIdx>=0?x.text:(x.tick?x.goalTitle:x.goalTitle))+'</b><br><span class="ms-sub">'+(x.msIdx>=0?sub:(x.label||'結束日'))+'</span></span></div>';
   }).join("");
 
   if(list.length===0 && !msHtml){ wrap.innerHTML=holBanner+'<div class="empty-state"><span class="eico">📅</span>這天還沒有記事</div>'; return; }
@@ -2412,6 +2427,7 @@ function renderDayEvents(){
     if(hasRepeat(r)) meta.push(repeatText(r.repeat));
     if(who.length) meta.push('<span class="who">👤 '+esc(who.join("、"))+'</span>');
     card.innerHTML=
+      (r.isLog ? '' : '<button class="check'+(k==="done"?" on":"")+'" data-check>'+(k==="done"?"✓":"")+'</button>')+
       (r.start? '<div class="time-col"><span class="tc-h">'+esc(r.start)+'</span><span class="tc-ap">'+(parseInt(r.start,10)<12?'AM':'PM')+'</span></div>' : '')+
       '<div class="stripe" style="background:'+color+'"></div>'+
       '<div class="body">'+
@@ -2424,16 +2440,10 @@ function renderDayEvents(){
         (meta.length?'<div class="meta">'+meta.join("")+'</div>':'')+
         (r.note?'<div class="note">'+esc(r.note)+'</div>':'')+
       '</div>'+
-      '<div class="acts">'+
-        (r.isLog ? '' : '<button class="check'+(k==="done"?" on":"")+'" data-check>'+(k==="done"?"✓":"")+'</button>')+
-        '<button class="icon-btn" data-edit>✏️</button>'+
-        '<button class="icon-btn" data-del>🗑</button>'+
-      '</div>';
+      '';
     const _chk=card.querySelector("[data-check]");
     if(_chk) _chk.addEventListener("click", ()=>toggleDoneOn(r.id, state.selected));
-    card.querySelector("[data-edit]").addEventListener("click", ()=>openEditor(r));
-    card.querySelector("[data-del]").addEventListener("click", ()=>deleteRecord(r.id, r.title, state.selected));
-    bindTapMore(card);
+    bindTapEdit(card, ()=>openEditor(r, state.selected));
     wrap.appendChild(card);
   });
 }
@@ -2742,8 +2752,8 @@ function overviewCard(r, k){
   const who=assigneeNames(r.assignees);
   const timeTxt=(r.start||"")+(r.end?(" – "+r.end):"");
   let dateTxt="", datePrefix="";
-  if(r.dateStart){ dateTxt=mdWk(r.dateStart)+(r.dateEnd&&r.dateEnd!==r.dateStart?("~"+mdWk(r.dateEnd)):""); if(k==="todo") datePrefix="預期 "; }
-  else if(k==="done" && r.doneDate){ dateTxt=mdWk(r.doneDate); datePrefix="完成 "; }
+  if(r.dateStart){ dateTxt=mdWk(r.dateStart)+(r.dateEnd&&r.dateEnd!==r.dateStart?("~"+mdWk(r.dateEnd)):"");  }
+  else if(k==="done" && r.doneDate){ dateTxt=mdWk(r.doneDate); datePrefix="完成日 "; }
   else if(k==="todo"){ dateTxt="無日期"; }
   const meta=[];
   if(dateTxt) meta.push(datePrefix+dateTxt);
@@ -2761,13 +2771,10 @@ function overviewCard(r, k){
         '<span class="name">'+esc(r.title)+'</span>'+pillHtml(r.category)+'</div>'+
       (meta.length?'<div class="meta">'+meta.join("")+'</div>':'')+
       (r.note?'<div class="note">'+esc(r.note)+'</div>':'')+
-    '</div>'+
-    '<div class="acts"><button class="icon-btn" data-edit>✏️</button><button class="icon-btn" data-del>🗑</button></div>';
+    '</div>';
   const _chk=card.querySelector("[data-check]");
   if(_chk) _chk.addEventListener("click", ()=>toggleDoneOn(r.id, r._occ || r.dateStart || ymd(new Date())));
-  card.querySelector("[data-edit]").addEventListener("click", ()=>{ const base=state.records[r.id]; openEditor(base?Object.assign({id:r.id},base):r); });
-  card.querySelector("[data-del]").addEventListener("click", ()=>deleteRecord(r.id, r.title, r._occ || r.dateStart));
-  bindTapMore(card);
+  bindTapEdit(card, ()=>{ const base=state.records[r.id]; openEditor(base?Object.assign({id:r.id},base):r, r._occ || r.dateStart); });
   return card;
 }
 
@@ -2833,7 +2840,7 @@ function toggleDoneWhole(id){
 /* ============================================================
    7. 待購清單（購物類未完成，依子分類分組）
    ============================================================ */
-$("addItemBtn").addEventListener("click", ()=>{ if(!canAdvanced()){ showUpgrade("採購清單"); return; } openRecordForm(null, { category:"shopping", dateStart:"" }); });
+$("addItemBtn").addEventListener("click", ()=>{ if(!canAdvanced()){ showUpgrade("待購清單"); return; } openRecordForm(null, { category:"shopping", dateStart:"" }); });
 
 /* 待購分頁圖示上的數字＝還在等到貨的件數（沒有就不顯示），避免忘記 */
 function updateShopBadge(){
@@ -2860,14 +2867,9 @@ function shopCardEl(r){
             (hasRepeat(r)?' <span>'+repeatText(r.repeat)+'</span>':'')+
           '</div>'+
           (r.note?'<div class="note">'+esc(r.note)+'</div>':'')+
-        '</div>'+
-        '<div class="acts">'+
-          '<button class="icon-btn" data-edit>✏️</button>'+
-          '<button class="icon-btn" data-del>🗑</button>'+
         '</div>';
       card.querySelector("[data-check]").addEventListener("click", ()=>toggleShopDone(r.id));
-      card.querySelector("[data-edit]").addEventListener("click", ()=>openEditor(r));
-      card.querySelector("[data-del]").addEventListener("click", ()=>deleteRecord(r.id, r.title));
+      bindTapEdit(card, ()=>openEditor(r));
       return card;
 }
 function renderShop(){
@@ -2910,14 +2912,9 @@ function renderShop(){
             (r.amount!=null&&r.amount!==""?' <span>💰 '+esc(r.amount)+'</span>':'')+
           '</div>'+
           (r.note?'<div class="note">'+esc(r.note)+'</div>':'')+
-        '</div>'+
-        '<div class="acts">'+
-          '<button class="icon-btn" data-edit>✏️</button>'+
-          '<button class="icon-btn" data-del>🗑</button>'+
         '</div>';
       card.querySelector("[data-check]").addEventListener("click", ()=>toggleShopDone(r.id));
-      card.querySelector("[data-edit]").addEventListener("click", ()=>openEditor(r));
-      card.querySelector("[data-del]").addEventListener("click", ()=>deleteRecord(r.id, r.title));
+      bindTapEdit(card, ()=>openEditor(r));
       wrap.appendChild(card);
     });
   }
@@ -2970,9 +2967,10 @@ function toggleShopDone(id){
    8. 新增/編輯記事（統一表單）
    ============================================================ */
 /* 依記事類型開對應表單：採購→完整(購物)、無日期→百寶袋極簡、有日期→行程完整 */
-function openEditor(r){
+function openEditor(r, occ){
   if(!r) return;
-  if(r.category==="shopping"){ if(!canAdvanced()){ showUpgrade("採購清單"); return; } return openRecordForm(r); }
+  window._editOcc = occ || null;     // 重複記事：從哪一天點進來（刪除時用）
+  if(r.category==="shopping"){ if(!canAdvanced()){ showUpgrade("待購清單"); return; } return openRecordForm(r); }
   if(!r.dateStart) return openPocketForm(r);     // 無排定日 → 百寶袋極簡
   return openRecordForm(r);
 }
@@ -2991,7 +2989,7 @@ function openPocketForm(rec){
     '<div class="field"><label>備註（選填）</label><textarea id="pk_note" placeholder="補充說明">'+esc(r.note||"")+'</textarea></div>';
   openSheet(isEdit?"編輯百寶袋":"百寶袋", html,
     function(){ savePocket(isEdit?r.id:null, r); },
-    isEdit?function(){ deleteRecord(r.id, r.title); }:null);
+    isEdit?function(){ deleteRecord(r.id, r.title, window._editOcc||undefined); }:null);
   wireIconPicker("pk_category", function(){ pkTouched=true; });
   var pkTouched=false;
   if(!isEdit && $("pk_title")) $("pk_title").addEventListener("input", function(){
@@ -3062,11 +3060,10 @@ function openRecordForm(rec, presets, asCopy){
     (showKind
       ? '<div class="field" id="rec_kindbox"><label>這則記事是</label>'
         + '<div class="kind-pick">'
-        +   '<label class="kind-opt"><input type="radio" name="rec_kind" value="task"'+(isLog0?'':' checked')+'>'
-        +     '<span><b>待辦</b><small>完成時要打勾</small></span></label>'
-        +   '<label class="kind-opt"><input type="radio" name="rec_kind" value="log"'+(isLog0?' checked':'')+'>'
-        +     '<span><b>純紀錄</b><small>已發生的事，不用打勾</small></span></label>'
+        +   '<label class="kind-opt"><input type="radio" name="rec_kind" value="task"'+(isLog0?'':' checked')+'>待辦</label>'
+        +   '<label class="kind-opt"><input type="radio" name="rec_kind" value="log"'+(isLog0?' checked':'')+'>純紀錄</label>'
         + '</div>'
+        + '<div class="kind-hint" id="rec_kindhint">'+(isLog0?'已發生的事，不用打勾':'完成時要打勾')+'</div>'
         + '<input type="checkbox" id="rec_isLog" style="display:none"'+(isLog0?' checked':'')+'>'
         + '</div>'
       : '')+
@@ -3134,9 +3131,9 @@ function openRecordForm(rec, presets, asCopy){
       )+'</div>'+
     '</div>';
 
-  openSheet(isShop?(isEdit?"編輯採購":"新增採購"):(isEdit?"編輯記事":"新增記事"), html,
+  openSheet(isShop?(isEdit?"編輯待購":"新增待購"):(isEdit?"編輯記事":"新增記事"), html,
     function(){ saveRecord(isEdit?r.id:null, asCopy?null:r); },
-    isEdit?function(){ deleteRecord(r.id, r.title); }:null);
+    isEdit?function(){ deleteRecord(r.id, r.title, window._editOcc||undefined); }:null);
 
   (function(){
     var _ord=$("rec_ordered");
@@ -3220,6 +3217,7 @@ function openRecordForm(rec, presets, asCopy){
     document.querySelectorAll('input[name="rec_kind"]').forEach(function(rd){
       rd.addEventListener("change", function(){
         var box=$("rec_isLog"); if(box) box.checked = (this.value==="log");
+        var kh=$("rec_kindhint"); if(kh) kh.textContent = (this.value==="log") ? "已發生的事，不用打勾" : "完成時要打勾";
         _applyKind();
       });
     });
@@ -3432,15 +3430,14 @@ function saveRecord(id, prev){
       await uref("records/"+key).update(data);
       if(dateStart) state.selected=dateStart;
       closeSheet();
-      if(data.repeat){ toast("已存:重複="+data.repeat.unit+" 起="+data.dateStart+" 到="+(data.repeatUntil||"無")); }
-      else { toast(id?"已更新":"已新增"); }
+      toast(id?"已更新":"已新增");
     }catch(err){ console.error(err); toast(failMsg("儲存", err)); }
   })();
 }
 function dayBefore(ds){ const d=new Date(ds+"T00:00:00"); d.setDate(d.getDate()-1); return ymd(d); }
 function deleteRecord(id, title, occDate){
   if(!requireAuth()) return;
-  if(!id){ toast("缺少資料 ID"); return; }
+  if(!id){ toast("找不到這筆資料，請重新整理"); return; }
   const r=state.records[id];
   const isRep = r && hasRepeat(r) && r.category!=="shopping" && r.dateStart;
   const doFull = function(){
@@ -3542,17 +3539,25 @@ function normalizeGoal(g0){
 }
 function memberStat(g,m){
   const log=_mlog(m), tgt=(m.target!=null&&m.target!==""&&!isNaN(Number(m.target)))?Number(m.target):null;
-  let cur=null, st=null;
+  let cur=null, st=null, noStart=false;
   if(g.mode==="sum"){ cur=log.reduce((s,e)=>s+(Number(e.v)||0),0); st=0; }
-  else { cur=log.length?Number(log[log.length-1].v):null; st=(m.start!=null)?Number(m.start):(log.length?Number(log[0].v):null); }
+  else {
+    cur=log.length?Number(log[log.length-1].v):null;
+    if(m.start!=null && m.start!=="" && !isNaN(Number(m.start))) st=Number(m.start);
+    else if(log.length){      // 沒填起點：第一筆記錄若是建立當天記的就當起點；之後才補記的，起點不可靠
+      const c0=g.createdAt?ymd(new Date(g.createdAt)):null;
+      if(!c0 || log[0].d<=c0) st=Number(log[0].v); else noStart=true;
+    }
+  }
   let pct=null, complete=false;
   if(tgt!=null){
     if(cur==null) pct=0;
+    else if(noStart) pct=null;
     else if(st==null||tgt===st) pct=(cur===tgt)?100:0;
     else pct=Math.max(0,Math.min(100,Math.round((cur-st)/(tgt-st)*100)));
     complete=pct>=100;
   }
-  return { log, cur, tgt, pct, complete, last:log.length?log[log.length-1]:null };
+  return { log, cur, tgt, pct, complete, st, noStart, last:log.length?log[log.length-1]:null };
 }
 function goalProgress(g){
   if(g.type==="milestone"){
@@ -3587,7 +3592,7 @@ function goalSummaryText(g){
   const st=(m.start!=null&&m.start!=="")?Number(m.start):Number(lg[0].v);
   if(g.preset==="save") return '現在 <b>'+fmtNum(cur)+'</b>'+u+(tg!=null?'，目標 '+fmtNum(tg)+'（'+Math.round(cur/tg*100)+'%）':'');
   let t=(st!==cur?fmtNum(st)+' → ':'')+'<b>'+fmtNum(cur)+'</b>'+u;
-  if(tg!=null){ const diff=Math.abs(tg-cur); t+='，目標 '+fmtNum(tg)+(diff>0?'（還差 '+fmtNum(Math.round(diff*100)/100)+'）':'（達成）'); }
+  if(tg!=null){ const diff=Math.abs(tg-cur); t+='，目標 '+fmtNum(tg)+(st!==tg?(st>tg?' ↓':' ↑'):'')+(diff>0?'（還差 '+fmtNum(Math.round(diff*100)/100)+'）':'（達成）'); }
   return t;
 }
 
@@ -3717,10 +3722,16 @@ function renderGoals(){
     if(open) finished.forEach(g=>wrap.appendChild(window._goalOpen===g.id ? goalOpenCard(g) : goalRow(g)));
   }
 }
+function setGoalOpen(id){            // 展開/收合後，讓你點的那一項留在原本的螢幕位置，不要被推走
+  const q=function(i){ return i?document.querySelector('#goalList [data-gid="'+i+'"]'):null; };
+  const ref=q(id||window._goalOpen), t0=ref?ref.getBoundingClientRect().top:null, keep=id||window._goalOpen;
+  window._goalOpen=id; window._taskAdd=null; renderGoals();
+  const n=q(keep); if(t0!=null && n){ const d=n.getBoundingClientRect().top-t0; if(Math.abs(d)>1) window.scrollBy(0,d); }
+}
 function goalOpenCard(g){             // 展開的完整卡片：點標題那一行收回去
-  const c=goalCard(g), r1=c.querySelector(".row1");
+  const c=goalCard(g), r1=c.querySelector(".row1"); c.dataset.gid=g.id;
   if(r1){ r1.style.cursor="pointer"; r1.insertAdjacentHTML("beforeend",'<span class="gcollapse" aria-label="收合">▴</span>');
-    r1.addEventListener("click",e=>{ e.stopPropagation(); window._goalOpen=null; renderGoals(); }); }
+    r1.addEventListener("click",e=>{ e.stopPropagation(); const k=g.id; const el=c; const t0=el.getBoundingClientRect().top; window._goalOpen=null; renderGoals(); const n=document.querySelector('#goalList [data-gid="'+k+'"]'); if(n){ const d=n.getBoundingClientRect().top-t0; if(Math.abs(d)>1) window.scrollBy(0,d); } }); }
   return c;
 }
 function goalRow(g, arrows){         // 收合的一行：名稱、一句狀況、進度、提醒
@@ -3739,19 +3750,19 @@ function goalRow(g, arrows){         // 收合的一行：名稱、一句狀況�
       const fl=_gFields(g), multi=_gMulti(g), u=g.unit?" "+g.unit:"", ps=[], parts=[];
       (g.members||[]).forEach(m=>{ const s=memberStat(g,m); if(s.pct!=null) ps.push(s.pct);
         const cur=s.last?(g.mode==="sum"?fmtNum(s.cur):fmtV(s.last)):"—";
-        parts.push((multi&&m.name?m.name+" ":"")+cur+((!multi&&s.tgt!=null&&!fl)?" / "+fmtNum(s.tgt):"")); });
+        parts.push((multi&&m.name?m.name+" ":"")+cur+((s.tgt!=null&&!fl)?" / "+fmtNum(s.tgt):"")); });
       line=parts.join("　")+(fl?(fl.some(f=>f.target!=null&&f.target!=="")?"　目標 "+fl.map(f=>(f.target!=null&&f.target!=="")?fmtNum(f.target):"–").join("/"):""):u);
       if(ps.length) pct=Math.round(ps.reduce((a,b)=>a+b,0)/ps.length);
     }
     if((g.startDate||g.targetDate) && !(pct>=100)){ const w=goalWhen(g); if(w) line=line?line+"　"+w:w; }
     const rm=goalRemindDue(g); if(rm) badge='<span class="grow-badge">'+rm+'</span>';
   }catch(e){}
-  const row=document.createElement("div"); row.className="goal-row";
+  const row=document.createElement("div"); row.className="goal-row"; row.dataset.gid=g.id;
   row.innerHTML='<div class="grow-bar" style="background:'+col+'"></div><div class="grow-main"><div class="grow-title">'+esc(g.title)+'</div>'+(line?'<div class="grow-line">'+esc(line)+'</div>':'')+'</div>'
     +badge+(pct!=null?'<span class="grow-pct">'+pct+'%</span>':'')+tickBox
     +(arrows?'<span class="grow-mv"><button type="button" data-mv="-1" aria-label="上移"'+(arrows.first?' disabled':'')+'>↑</button><button type="button" data-mv="1" aria-label="下移"'+(arrows.last?' disabled':'')+'>↓</button></span>':'<span class="grow-chev">▾</span>');
   if(window._goalFlash===g.id){ row.classList.add("grow-flash"); window._goalFlash=null; }
-  row.addEventListener("click",e=>{ if(e.target.closest(".grow-cb,.grow-mv")) return; window._goalOpen=g.id; window._taskAdd=null; renderGoals(); });
+  row.addEventListener("click",e=>{ if(e.target.closest(".grow-cb,.grow-mv")) return; setGoalOpen(g.id); });
   const cb=row.querySelector(".grow-cb"); if(cb) cb.addEventListener("change",()=>toggleMilestone(g.id,0));
   row.querySelectorAll("[data-mv]").forEach(b=>b.addEventListener("click",e=>{ e.stopPropagation(); window._goalFlash=g.id; moveGoal(g.id,Number(b.getAttribute("data-mv"))); }));
   return row;
@@ -3778,7 +3789,7 @@ function goalWhen(g){            // 期間狀況：幾天後開始／第 N 天�
   if(en==null) return "已開始";
   if(en<0) return g.startDate?"已結束":"已超過 "+(-en)+" 天";
   if(st!=null){ const k=-st+1; return en===0?"今天結束":"第 "+k+" 天，剩 "+en+" 天"; }
-  return en===0?"今天是達標日":"剩 "+en+" 天";
+  return en===0?"今天是結束日":"剩 "+en+" 天";
 }
 function goalDateLine(g){          // 達標日：剩幾天／超過幾天，數字目標再多一句每週約需多少
   if(!g.targetDate && !g.startDate) return "";
@@ -3787,7 +3798,7 @@ function goalDateLine(g){          // 達標日：剩幾天／超過幾天，數
   const b=new Date(); b.setHours(0,0,0,0);
   const d=g.targetDate?Math.round((_ymdToDate(g.targetDate)-b)/86400000):1;
   const when=goalWhen(g);
-  const rng=g.startDate&&g.targetDate?_gmd(g.startDate)+"～"+_gmd(g.targetDate):g.startDate?_gmd(g.startDate)+" 開始":"達標日 "+_gmd(g.targetDate);
+  const rng=g.startDate&&g.targetDate?_gmd(g.startDate)+"～"+_gmd(g.targetDate):g.startDate?_gmd(g.startDate)+" 開始":"結束日 "+_gmd(g.targetDate);
   let h='<div class="goal-sub" style="margin-top:8px"><span'+(d<0?' style="color:#C0392B;font-weight:600"':'')+'>🎯 '+rng+'　'+when+'</span></div>';
   if(g.type==="number" && d>=7 && !_gMulti(g) && !_gFields(g)){
     const m=(g.members||[])[0]; if(m){
@@ -3848,13 +3859,14 @@ function goalCard(g){
       const s=memberStat(g,m);
       const curTxt=s.last?(g.mode==="sum"?fmtNum(s.cur):fmtV(s.last)):"—";
       const sub=[];
-      if(s.tgt!=null){ if(s.complete) sub.push("🎉 已達標"); else if(s.cur!=null) sub.push("還差 "+fmtNum(Math.abs(s.tgt-s.cur))+unit); }
-      const _nt=(!multi&&!fl)?goalCardNote(g,m,s):""; if(_nt) sub.push(_nt);
+      if(s.tgt!=null){ if(s.complete) sub.push("🎉 已達標"); else if(s.cur!=null && !s.noStart) sub.push("還差 "+fmtNum(Math.abs(s.tgt-s.cur))+unit); }
+      const _nt=(!fl)?goalCardNote(g,m,s):""; if(_nt) sub.push(_nt);
       if(s.last) sub.push(_gwhen(s.last.d)+"記錄");
       if(fl){ const _lg=_mlog(m); if(_lg.length>=2){ const _pv=_lg[_lg.length-2]; sub.push("上次 "+fmtV(_pv)); } }
       h+='<div class="gmem"><div class="gmem-hd">'+(multi?'<i class="gdot" style="background:'+GC[i%GC.length]+'"></i>'+esc(m.name)+'　':'')+
         (fl?'<span class="gu">'+esc(fl.map(f=>f.name).join("/"))+'　</span>':'')+'<b class="gbig">'+curTxt+'</b> <span class="gu">'+unit+(fl?(fl.some(f=>f.target!=null)?' 目標 '+fl.map(f=>f.target!=null?fmtNum(f.target):"–").join("/"):''):(s.tgt!=null?' / '+fmtNum(s.tgt):''))+'</span></div>';
       if(s.pct!=null) h+='<div class="goal-prog"><div class="goal-bar"><div class="goal-fill" style="width:'+s.pct+'%;background:'+col+'"></div></div><div class="goal-pct">'+s.pct+'%</div></div>';
+      else if(s.noStart && s.tgt!=null) h+='<div class="goal-sub">達成率 —　要先在「設定」填起點</div>';
       if(sub.length) h+='<div class="goal-sub">'+sub.join('　')+'</div>';
       if(fl&&multi){ const _sv1=goalChartSvg(Object.assign({},g,{members:[m]}),84,false); if(_sv1) h+='<div class="gchart">'+_sv1+'</div>'; }      // 兩人以上：每人各一張圖
       h+='</div>';
@@ -3900,6 +3912,11 @@ function goalCard(g){
 }
 
 /* ---- 記錄／明細 ---- */
+function _askNowRecord(key){      // 新增目標沒填現在 → 存完立刻問一次，輸入的值就是起點（可略過）
+  let n=0; const t=setInterval(function(){
+    n++; if(state.goals[key]){ clearInterval(t); openGoalRecord(key); } else if(n>16) clearInterval(t);
+  },150);
+}
 function openGoalRecord(id, edit){          // 更新數值：新增和修改共用同一個畫面（edit={mi,ei}＝修改那一筆，多一個刪除）
   if(!requireAuth()) return;
   const raw=state.goals[id]; if(!raw) return;
@@ -3937,7 +3954,7 @@ function openGoalRecord(id, edit){          // 更新數值：新增和修改共
       e.v=n; vals[0]=n;
     }
     const warns=[];
-    if(PP && PP.range) vals.forEach((n,k)=>{ const r=PP.range[k]; if(r && n!=null && (n<r[0]||n>r[1])) warns.push("「"+(fl?fl[k].name:PP.title)+"」填了 "+fmtNum(n)+"，看起來怪怪的"); });
+    if(PP && PP.range) vals.forEach((n,k)=>{ const r=PP.range[k]; if(r && n!=null && (n<r[0]||n>r[1])) warns.push("「"+(fl?fl[k].name:PP.title)+"」填了 "+fmtNum(n)+"，數字好像不對"); });
     if(g.preset==="save" && lastE && (!edit) && e.v<lastE.v) warns.push("比上次少了 "+fmtNum(lastE.v-e.v)+" 元");
     const doSave=()=>{
       const mi=multi?Number($("gr_who").value):0;
@@ -3949,7 +3966,7 @@ function openGoalRecord(id, edit){          // 更新數值：新增和修改共
       });
       saveGoalPatch(id, numberPatch(g,members));
       closeSheet(); reopen();
-      if(edit) toast("已修改");
+      if(edit) toast("已更新");
       else { const _ei=_mlog(members[mi]).findIndex(x=>x.d===e.d && fmtV(x)===fmtV(e)); toastAct("已更新："+g.title+" "+fmtV(e)+(g.unit?" "+g.unit:""), "修改", function(){ openGoalRecord(id,{mi, ei:_ei<0?_mlog(members[mi]).length-1:_ei}); }); }
     };
     if(warns.length && window.confirmDialog){
@@ -4102,11 +4119,13 @@ function syncNumUI(){
   $("g_fieldsbox").style.display=fm?"":"none";
   $("g_tofields").style.display=(kind==="last"&&!fm)?"":"none";
   $("g_single").style.display=(multi||fm)?"none":"";
-  const _cb=$("g_curbox"); if(_cb){ _cb.style.display=(!_goalEditing && kind==="last" && !multi && !fm)?"":"none";      // 新增數字目標：順便填現在的數字，不用再按一次記錄
+  const _cb=$("g_curbox"); if(_cb){ _cb.style.display=(kind==="last" && !multi && !fm && !(_goalEditing && goalPreset==="save"))?"":"none";
+    { const _cl=$("g_curlabel"); if(_cl) _cl.textContent=_goalEditing?"起點":"現在（選填）"; const _ch=$("g_curhint"); if(_ch) _ch.style.display=(_cb.style.display===""&&!_goalEditing)?"":"none"; }      // 新增數字目標：順便填現在的數字，不用再按一次記錄
     const _P=GOAL_PRESETS[goalPreset]; const _ci=$("g_cur"); if(_ci) _ci.placeholder=(_P&&_P.rec)||""; const _ar=$("g_arrow"); if(_ar) _ar.style.display=_cb.style.display==="none"?"none":""; }
   if(list) renderMsEditor();
   if(fm) renderFieldEditor();
   renderMemEditor();
+  { const ml=$("g_memlabel"); if(ml) ml.textContent=fm?"成員（目標值共用上面的項目）":(kind==="last"?(_goalEditing?"成員（名字、起點、目標值）":"成員（名字、現在值、目標值）"):"成員與各自目標值"); const tm=$("g_tomulti"); if(tm) tm.style.display=multi?"none":""; const mb=$("g_membersbox"); if(mb) mb.style.display=multi?"":"none"; }
   lockUI();
 }
 function lockUI(){          // 內建目標：名稱、單位、記錄項目鎖定，只留目標值可以填
@@ -4162,6 +4181,8 @@ function openGoalForm(goal){
   const multi=goalMembers.length>1 || !!(goalMembers[0]&&goalMembers[0].name);
   const t0=goalMembers[0]&&goalMembers[0].target!=null?goalMembers[0].target:"";
   const moreOpen=multi||!!g.note;
+  const _st0=(()=>{ if(!isEdit||multi||kind!=="last") return ""; const v=memberStat(g,goalMembers[0]||{}).st; return v==null?"":v; })();
+  if(isEdit && kind==="last" && !(goalFields.length>=2)) goalMembers.forEach(m=>{ const v=memberStat(g,m).st; m.cur=(v==null?"":v); });
   const html=
     '<div class="field" style="display:flex;align-items:center;gap:10px"><label style="margin:0">年度</label><input id="g_year" type="number" value="'+yr+'" style="width:100px"></div>'+
     (isEdit?'':'<div style="font-size:12.5px;color:var(--muted);margin:0 0 10px;line-height:1.5">目標是要花一段時間才能達成的事。一天內做得完的，請記在記事。</div><div class="g-seg" id="g_seg"><button type="button" data-gmode="num" class="on">量化目標<small>記數字，例如體重、存錢</small></button><button type="button" data-gmode="list">階段目標<small>分步驟，例如出國、搬家</small></button></div>')+
@@ -4179,28 +4200,30 @@ function openGoalForm(goal){
     '<div id="g_numbox"'+(kind==="list"?' style="display:none"':'')+'>'+
       '<div class="field" id="g_unitbox"><label>單位</label>'+_unitSelect(g.unit||"")+'</div>'+
       '<div style="display:flex;align-items:flex-end;gap:8px">'+
-        '<div class="field" id="g_curbox" style="display:none;flex:1;min-width:0"><label id="g_curlabel">現在（選填）</label><input id="g_cur" type="number" step="any" inputmode="decimal" autocomplete="off"></div>'+
+        '<div class="field" id="g_curbox" style="display:none;flex:1;min-width:0"><label id="g_curlabel">現在（選填）</label><input id="g_cur" type="number" step="any" inputmode="decimal" autocomplete="off" value="'+esc(_st0)+'"></div>'+
         '<span id="g_arrow" style="display:none;padding-bottom:24px;color:var(--muted)">→</span>'+
         '<div class="field" id="g_single" style="flex:1;min-width:0'+(multi?';display:none':'')+'"><label>目標值<span id="g_unitnote" style="color:var(--faint,#999)"></span></label><input id="g_target" type="number" step="any" value="'+t0+'"></div>'+
       '</div>'+
+      '<div id="g_curhint" style="display:none;font-size:12px;color:var(--muted);margin:-6px 0 10px">不填現在，就用第一次記錄的值當起點</div>'+
       '<div id="g_tofields" style="display:none;margin:-2px 0 12px"><span class="manage-link" id="g_tofields_btn">＋ 再加一項（例如血壓再加舒張）</span></div>'+
+      '<div id="g_multibox">'+
+        '<input type="checkbox" id="g_multi" style="display:none"'+(multi?" checked":"")+'>'+
+        '<div id="g_tomulti" style="margin:-2px 0 12px'+(multi?';display:none':'')+'"><span class="manage-link" id="g_tomulti_btn">＋ 加一個人（各自記錄）</span></div>'+
+        '<div id="g_membersbox"'+(multi?'':' style="display:none"')+'>'+
+          '<div class="label-row"><label id="g_memlabel">成員與各自目標值</label><span class="manage-link" id="g_addmem">＋ 加成員</span></div>'+
+          '<div id="g_memlist"></div>'+
+        '</div>'+
+      '</div>'+
       '<div id="g_fieldsbox" style="display:none"><div class="label-row"><label>項目（現在值、目標值）</label><span class="manage-link" id="g_addfield">＋ 再加一項</span></div><div id="g_fieldlist"></div></div>'+
     '</div>'+
     '<div id="g_msbox"'+(kind==="list"?"":' style="display:none"')+'>'+
       '<div class="label-row"><label>階段 <span style="color:var(--faint,#999);font-weight:400">期限（選填）</span></label><span class="manage-link" id="g_addms">＋ 加一個</span></div>'+
       '<div id="g_mslist"></div>'+
     '</div>'+
-    '<div class="field"><label>期間（選填）</label><div style="display:flex;align-items:center;gap:8px"><input id="g_sdate" type="date" value="'+esc(g.startDate||"")+'" aria-label="開始日"><span>～</span><input id="g_tdate" type="date" value="'+esc(g.targetDate||"")+'" aria-label="結束日"></div></div>'+
+    '<div class="field"><label>期間（選填）</label><div style="display:flex;align-items:flex-end;gap:8px"><div style="flex:1;min-width:0"><div class="dcap">開始日</div><input id="g_sdate" type="date" value="'+esc(g.startDate||"")+'" aria-label="開始日"></div><span style="padding-bottom:12px">～</span><div style="flex:1;min-width:0"><div class="dcap">結束日</div><input id="g_tdate" type="date" value="'+esc(g.targetDate||"")+'" aria-label="結束日"></div></div></div>'+
       '<div class="field" id="g_remindbox"><label>多久記錄一次（選填）</label><select id="g_remind"><option value="">不提醒</option><option value="day"'+(g.remind==="day"?" selected":"")+'>每天</option><option value="week"'+(g.remind==="week"?" selected":"")+'>每週</option><option value="month"'+(g.remind==="month"?" selected":"")+'>每月</option></select></div>'+
     '<button type="button" class="btn-ghost" id="g_moretoggle" style="width:100%;margin:2px 0 10px">'+(moreOpen?"收起 ▴":"更多選項 ▾")+'</button>'+
     '<div id="g_more"'+(moreOpen?'':' style="display:none"')+'>'+
-      '<div id="g_multibox"'+(kind==="list"?' style="display:none"':'')+'>'+
-        '<div class="toggle-row"><span>多人（各自記錄）</span><label class="switch"><input type="checkbox" id="g_multi"'+(multi?" checked":"")+'><span class="slider"></span></label></div>'+
-        '<div id="g_membersbox"'+(multi?'':' style="display:none"')+'>'+
-          '<div class="label-row"><label>成員與各自目標值</label><span class="manage-link" id="g_addmem">＋ 加成員</span></div>'+
-          '<div id="g_memlist"></div>'+
-        '</div>'+
-      '</div>'+
       '<div class="field"><label>備註</label><textarea id="g_note">'+esc(g.note||"")+'</textarea></div>'+
     '</div>';
   openSheet(isEdit?"編輯目標":"新增目標", html,
@@ -4238,15 +4261,16 @@ function openGoalForm(goal){
     const bx=$("g_more"), on=bx.style.display==="none";
     bx.style.display=on?"":"none"; this.textContent=on?"收起 ▴":"更多選項 ▾";
   });
+  $("g_tomulti_btn").addEventListener("click", function(){ const mc=$("g_multi"); mc.checked=true; mc.dispatchEvent(new Event("change")); });
   $("g_multi").addEventListener("change", function(){
     if(this.checked){
       if(!canFull() && !multi){ this.checked=false; showUpgrade("多人目標"); return; }
       if(!goalMembers[0].name) goalMembers[0].name="我";
-      goalMembers[0].target=$("g_target").value;
+      goalMembers[0].target=$("g_target").value; goalMembers[0].cur=($("g_cur")||{}).value||"";
       if(goalMembers.length<2) goalMembers.push({name:"",log:[]});
       $("g_membersbox").style.display="";
     } else {
-      $("g_target").value=goalMembers[0].target!=null?goalMembers[0].target:"";
+      $("g_target").value=goalMembers[0].target!=null?goalMembers[0].target:""; if($("g_cur")) $("g_cur").value=goalMembers[0].cur||"";
       $("g_membersbox").style.display="none";
     }
     syncNumUI();
@@ -4279,23 +4303,27 @@ function renderMsEditor(focusIdx){
   box.querySelectorAll("[data-mdate]").forEach(inp=>inp.addEventListener("change", function(){ goalMilestones[Number(this.getAttribute("data-mdate"))].date=this.value; }));
   box.querySelectorAll("[data-md]").forEach(b=>b.addEventListener("click", function(){ goalMilestones.splice(Number(this.getAttribute("data-md")),1); renderMsEditor(); }));
   if(focusIdx!=null){ const el=box.querySelector('[data-mi="'+focusIdx+'"]'); if(el) el.focus(); }
+  wireDatePh($("sheet"));
 }
 function renderMemEditor(){
   const box=$("g_memlist"); if(!box) return;
-  box.innerHTML=goalMembers.map((m,i)=>'<div class="mem-edit"><input data-mn="'+i+'" autocomplete="off" value="'+esc(m.name)+'" placeholder="成員名稱" style="flex:1.2">'+(goalFields.length>=2?'':'<input data-mt="'+i+'" type="number" step="any" value="'+(m.target!=null?m.target:"")+'" placeholder="目標值" style="flex:1">')+'<button type="button" class="ms-del" data-mdel="'+i+'">✕</button></div>').join("");
+  const fmM=goalFields.length>=2, showCurM=!fmM && ($("g_type")||{}).value==="last" && !(_goalEditing && goalPreset==="save");
+  box.innerHTML=goalMembers.map((m,i)=>'<div class="mem-edit"><input data-mn="'+i+'" autocomplete="off" value="'+esc(m.name)+'" placeholder="成員名稱" style="flex:1.3;min-width:0">'+(showCurM?'<input data-mc="'+i+'" type="number" step="any" inputmode="decimal" value="'+(m.cur!=null?m.cur:"")+'" placeholder="'+(_goalEditing?"起點":"現在")+'" style="flex:1;min-width:0">':'')+(fmM?'':'<input data-mt="'+i+'" type="number" step="any" value="'+(m.target!=null?m.target:"")+'" placeholder="目標值" style="flex:1;min-width:0">')+'<button type="button" class="ms-del" data-mdel="'+i+'">✕</button></div>').join("");
+  box.querySelectorAll("[data-mc]").forEach(inp=>inp.addEventListener("input",function(){ goalMembers[Number(this.getAttribute("data-mc"))].cur=this.value; }));
   box.querySelectorAll("[data-mn]").forEach(inp=>inp.addEventListener("input",function(){ goalMembers[Number(this.getAttribute("data-mn"))].name=this.value; }));
   box.querySelectorAll("[data-mt]").forEach(inp=>inp.addEventListener("input",function(){ goalMembers[Number(this.getAttribute("data-mt"))].target=this.value; }));
-  box.querySelectorAll("[data-mdel]").forEach(b=>b.addEventListener("click",function(){ if(goalMembers.length<=1) return; goalMembers.splice(Number(this.getAttribute("data-mdel")),1); renderMemEditor(); }));
+  box.querySelectorAll("[data-mdel]").forEach(b=>b.addEventListener("click",function(){ if(goalMembers.length<=1) return; goalMembers.splice(Number(this.getAttribute("data-mdel")),1);
+    if(goalMembers.length===1){ const mc=$("g_multi"); if(mc){ mc.checked=false; mc.dispatchEvent(new Event("change")); } } else renderMemEditor(); }));
 }
 function offerSaveAsRecord(title, category, date){   // 一件事、不是目標：問要不要直接存成記事
   const msg="「"+title+"」"+(date?"（"+_gmd(date)+"）":"")+"。目標適合要花一段時間才能達成的事；一件事請記在記事。";
   if(!window.confirmDialog){ toast("一天內做得完的事，請記在記事"); return; }
-  window.confirmDialog({ title:"這是一件事，要存成記事嗎？", message:msg, okText:"存成記事", cancelText:"回去修改", accent:"#3E9B8E" }).then(function(ok){
+  window.confirmDialog({ title:date?"這是一件事，要存成記事嗎？":"這是一件事，要存到百寶袋嗎？", message:msg, okText:date?"存成記事":"存到百寶袋", cancelText:"回去修改", accent:"#3E9B8E" }).then(function(ok){
     if(!ok) return;
     const data={ kind:date?"scheduled":"todo", title, category:(category&&category!=="shopping")?category:"other",
       dateStart:date||"", dateEnd:"", start:"", end:"", assignees:[], urgent:false, note:"",
       status:"pending", createdAt:Date.now(), cal:state.currentCal };
-    const done=function(){ closeSheet(); if(date) state.selected=date; switchTab("cal"); toast("已存成記事"); };
+    const done=function(){ closeSheet(); if(date) state.selected=date; switchTab("cal"); if(window.showCalPane) showCalPane(date?"day":"pocket"); toast(date?"已存成記事":"已存到百寶袋"); };
     if(LOCAL_MODE){ const key=genId(); state.records[key]=data; lsSaveRecords(); renderAll(); done(); return; }
     const key=uref("records").push().key;
     uref("records/"+key).update(data).then(done).catch(function(e){ console.error(e); toast(failMsg("儲存", e)); });
@@ -4314,6 +4342,7 @@ function saveGoal(id, prev){
     createdAt:(prev&&prev.createdAt)?prev.createdAt:Date.now()
   };
   data.tick=null;
+  let _askNow=false;
   data.remind=(kind!=="list" && $("g_remind") && $("g_remind").value)?$("g_remind").value:null;
   const _tgt=(($("g_target")||{}).value||"").trim(), _un=(($("g_unit")||{}).value||"").trim(), _cv0=(($("g_cur")||{}).value||"").trim();
   const _prevTick=!!(prev&&prev.tick);
@@ -4343,10 +4372,16 @@ function saveGoal(id, prev){
     } else {
       mem=[Object.assign({},goalMembers[0]||{log:[]},{name:"",target:fm?"":$("g_target").value.trim()})];
     }
+    if(!id){      // 新增時目標值一定要填（不然之後算不出達成率）
+      const _miss=fm ? fields.some(f=>f.target==null) : mem.some(m=>m.target===""||m.target==null||isNaN(Number(m.target)));
+      if(_miss){ toast(fm?"每個項目都要填目標值":(multi?"每個人都要填目標值":"請填目標值")); return; }
+    }
     if(!fm) mem.forEach(m=>{ if(m.log) m.log=m.log.map(e=>({d:e.d,v:e.v})); });   // 單一數字：丟掉多餘的第二、三項
+    if(!id && multi && !fm && kind==="last") mem.forEach(m=>{ const cv=(m.cur==null?"":String(m.cur).trim()); if(cv!=="" && !isNaN(Number(cv))){ m.log=(m.log||[]).concat([{d:ymd(new Date()),v:Number(cv)}]); m.start=Number(cv); } });
+    if(id && multi && !fm && kind==="last" && goalPreset!=="save") mem.forEach(m=>{ const cv=(m.cur==null?"":String(m.cur).trim()); if(cv!=="" && !isNaN(Number(cv))) m.start=Number(cv); });
     if(!id && !multi && !fm && kind==="last"){          // 新增時填了現在的數字 → 直接成為第一筆記錄
       const cv=(($("g_cur")||{}).value||"").trim();
-      if(cv!=="" && !isNaN(Number(cv))) mem[0].log=(mem[0].log||[]).concat([{d:ymd(new Date()),v:Number(cv)}]);
+      if(cv!=="" && !isNaN(Number(cv))){ mem[0].log=(mem[0].log||[]).concat([{d:ymd(new Date()),v:Number(cv)}]); mem[0].start=Number(cv); }
     }
     if(!id && !multi && fm){                              // 新增多項目：填了現在值 → 成為第一筆記錄（要每項都填）
       const ff=goalFields.filter(f=>(f.name||"").trim()), cv=ff.map(f=>(f.cur==null?"":String(f.cur).trim()));
@@ -4354,7 +4389,16 @@ function saveGoal(id, prev){
       if(some && !all){ toast("現在值要每項都填，或都不填"); return; }
       if(all){ const e={d:ymd(new Date()),v:Number(cv[0])}; if(cv[1]!=null) e.v2=Number(cv[1]); if(cv[2]!=null) e.v3=Number(cv[2]); mem[0].log=(mem[0].log||[]).concat([e]); }
     }
+    if(id && !multi && !fm && kind==="last" && goalPreset!=="save"){     // 編輯：可以修改起點
+      const sv=(($("g_cur")||{}).value||"").trim();
+      if(sv!=="" && !isNaN(Number(sv))) mem[0].start=Number(sv);
+    }
     if(goalPreset==="save") mem.forEach(m=>{ m.start=0; });            // 存錢從 0 算起
+    if(!id && !multi && kind==="last"){      // 新增沒填現在 → 存完問一次
+      if(fm) _askNow=!goalFields.some(f=>(f.cur!=null&&String(f.cur).trim()!==""));
+      else _askNow=!((($("g_cur")||{}).value||"").trim());
+      if(goalPreset==="save") _askNow=false;
+    }
     Object.assign(data,{ type:"number", mode:kind, members:mem.map(_cleanMember), fields:fields, unit:($("g_unit").value||"").trim()||null, milestones:null, preset:_goalLocked()?goalPreset:null });
   }
   ["current","start","dir","step","target","freqLog","perWeek","done","progress"].forEach(k=>{ data[k]=null; });
@@ -4363,10 +4407,10 @@ function saveGoal(id, prev){
     const key=id||genId();
     const merged=Object.assign({}, state.goals[key]||{}, data);
     Object.keys(data).forEach(k=>{ if(data[k]===null) delete merged[k]; });
-    state.goals[key]=merged; lsSaveGoals(); closeSheet(); renderGoals(); toast(id?"已更新":"已新增"); return;
+    state.goals[key]=merged; lsSaveGoals(); closeSheet(); renderGoals(); toast(id?"已更新":"已新增"); if(_askNow) _askNowRecord(key); return;
   }
   const key=id||uref("goals").push().key;
-  uref("goals/"+key).update(data).then(()=>{ closeSheet(); toast(id?"已更新":"已新增"); }).catch(e=>{ console.error(e); toast(failMsg("儲存", e)); });
+  uref("goals/"+key).update(data).then(()=>{ closeSheet(); toast(id?"已更新":"已新增"); if(_askNow) _askNowRecord(key); }).catch(e=>{ console.error(e); toast(failMsg("儲存", e)); });
 }
 
 /* ============================================================
@@ -4410,6 +4454,22 @@ function openPeopleManager(){
 /* ============================================================
    10. 通用 Modal
    ============================================================ */
+function wireDatePh(root){          // 手機的空白日期欄看不出是什麼：沒選日期時，格子裡顯示「選擇日期」
+  if(!root || !(window.matchMedia && matchMedia("(pointer:coarse)").matches)) return;
+  root._dph=root._dph||[];
+  root.querySelectorAll('input[type=date]').forEach(function(inp){
+    if(inp.dataset.ph) return; inp.dataset.ph="1";
+    const par=inp.parentElement; if(!par) return;
+    if(getComputedStyle(par).position==="static") par.style.position="relative";
+    const sp=document.createElement("span"); sp.textContent="選擇日期";
+    sp.style.cssText="position:absolute;pointer-events:none;color:var(--faint,#999);font-size:15px;white-space:nowrap;transform:translateY(-50%)";
+    par.appendChild(sp);
+    const place=function(){ sp.style.left=(inp.offsetLeft+14)+"px"; sp.style.top=(inp.offsetTop+inp.offsetHeight/2)+"px"; sp.style.display=inp.value?"none":""; };
+    ["input","change"].forEach(function(e){ inp.addEventListener(e,place); });
+    place(); root._dph.push(place);
+  });
+  if(!root._dphOn){ root._dphOn=true; root.addEventListener("click", function(){ setTimeout(function(){ root._dph.forEach(function(f){ f(); }); },0); }); }
+}
 function openSheet(title, innerHTML, onSave, onDelete, saveLabel){
   const root=$("modalRoot");
   var isView = !onSave;                       // 沒有儲存動作 = 純看的
@@ -4423,6 +4483,7 @@ function openSheet(title, innerHTML, onSave, onDelete, saveLabel){
       '<h3 style="margin:0 0 14px;font-size:16px">'+esc(title)+'</h3>'+
       innerHTML+ acts +
     '</div></div>';
+  wireDatePh(root);
   if(isView){ var _c=$("sheetClose"); if(_c) _c.addEventListener("click", closeSheet); }
   else {
     $("sheetCancel").addEventListener("click", closeSheet);
@@ -4544,8 +4605,8 @@ window.addEventListener('appinstalled', function(){
       var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
       if(help){
         help.innerHTML = isIOS
-          ? '📱 <b>安裝步驟：</b><br>1. 請改用「<b>Safari 瀏覽器</b>」開啟本頁<br>2. 點「<b>分享</b>」按鈕 ⬆️<br>3. 選「<b>加入主畫面</b>」<br><span style="display:block;margin-top:9px;padding-top:9px;border-top:1px dashed #DDD8CE;color:#8A8A93;font-size:12px">💡 若您已安裝過，請直接至手機桌面開啟「生活管家」開啟</span>'
-          : '📲 <b>安裝步驟：</b><br>1. 請改用「<b>Chrome 瀏覽器</b>」開啟本頁<br>2. 點「<b>安裝到手機桌面</b>」<br>3. 跳出視窗 → 選「<b>安裝</b>」<br><span style="display:block;margin-top:9px;padding-top:9px;border-top:1px dashed #DDD8CE;color:#8A8A93;font-size:12px">💡 若您已安裝過，請直接至手機桌面開啟「生活管家」開啟</span>';
+          ? '📱 <b>安裝步驟：</b><br>1. 請改用「<b>Safari 瀏覽器</b>」開啟本頁<br>2. 點「<b>分享</b>」按鈕 ⬆️<br>3. 選「<b>加入主畫面</b>」<br><span style="display:block;margin-top:9px;padding-top:9px;border-top:1px dashed #DDD8CE;color:#8A8A93;font-size:12px">💡 若已安裝過，請直接到手機桌面，點「生活管家」開啟</span>'
+          : '📲 <b>安裝步驟：</b><br>1. 請改用「<b>Chrome 瀏覽器</b>」開啟本頁<br>2. 點「<b>安裝到手機桌面</b>」<br>3. 跳出視窗 → 選「<b>安裝</b>」<br><span style="display:block;margin-top:9px;padding-top:9px;border-top:1px dashed #DDD8CE;color:#8A8A93;font-size:12px">💡 若已安裝過，請直接到手機桌面，點「生活管家」開啟</span>';
         help.style.display='block';
       }
     }
@@ -5109,7 +5170,7 @@ function appHandleBack(){
       if(go.disabled) return;
       var url=PAY_LINKS[app];
       if(url){ window.open(url,'_blank','noopener'); return; }
-      tip('付款連結準備中，將為您轉至客服');
+      tip('付款連結準備中，將轉至客服');
       setTimeout(function(){ window.open(LINE_URL,'_blank','noopener'); }, 700);
     };
   };
@@ -5768,7 +5829,7 @@ previewMode.init({
     return '安裝到手機桌面\n\n安裝步驟：\n' + (isIOS()
       ? '1. 請改用「Safari 瀏覽器」開啟本頁\n2. 點下方「分享」按鈕 ⬆️\n3. 選「加入主畫面」'
       : '1. 請改用「Chrome 瀏覽器」開啟本頁\n2. 點瀏覽器選單（⋮）\n3. 選「安裝應用程式／加到主畫面」')
-      + '\n\n💡 若您已安裝過，請直接至手機桌面開啟「' + n + '」開啟';
+      + '\n\n💡 若已安裝過，請直接到手機桌面，點「' + n + '」開啟';
   }
   function css(){
     if(document.getElementById('inCss')) return;
@@ -6021,7 +6082,7 @@ upgradeSheet.init({
     ['一頁總覽', false, true],
     ['目標追蹤', false, true],
     ['急迫標記、倒數提醒', false, true],
-    ['採購清單', false, true],
+    ['待購清單', false, true],
     ['庫存管理', false, true],
     ['食材過期、家電保固提醒', false, true],
     ['多人共同目標', false, true],
