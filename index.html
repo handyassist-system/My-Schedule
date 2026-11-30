@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-105";
+const BUILD_ID = "1009-106";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1541,7 +1541,7 @@ async function autoLogin(){
 // ===== 本地通知：今日行程提醒（方案B）=====
 function _dueShop(){
   var out=[];
-  try{ curValues().forEach(function(r){ if(r && r.category==="shopping" && !isDone(r) && !r.ordered && _shopDue(r)) out.push(r); }); }catch(e){}
+  try{ curValues().forEach(function(r){ if(r && r.category==="shopping" && !isDone(r) && !r.ordered && !_shopLater(r)) out.push(r); }); }catch(e){}
   return out;
 }
 function _todayTimedEvents(){
@@ -2853,7 +2853,7 @@ $("addItemBtn").addEventListener("click", ()=>{ if(!canAdvanced()){ showUpgrade(
 /* 待購分頁圖示上的數字＝還在等到貨的件數（沒有就不顯示），避免忘記 */
 function updateShopBadge(){
   const nb=$("navShop"); if(!nb) return;
-  let n=0; curEntries().forEach(([id,r])=>{ if(r && r.category==="shopping" && !isDone(r) && (r.ordered || _shopDue(r))) n++; });
+  let n=0; curEntries().forEach(([id,r])=>{ if(r && r.category==="shopping" && !isDone(r) && !_shopLater(r)) n++; });
   try{ n+=_stockNeedList().length; }catch(e){}
   const old=nb.querySelector(".nbadge"); if(old) old.remove();
   if(n>0){ const sp=document.createElement("span"); sp.className="nbadge"; sp.textContent=String(n); sp.title="待到貨／待買 "+n+" 件"; nb.appendChild(sp); }
