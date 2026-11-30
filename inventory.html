@@ -178,7 +178,7 @@ main{max-width:560px;margin:0 auto;padding:6px 14px}
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script>
-var APP_VER="v2.0", BUILD_ID="1009-73";
+var APP_VER="v2.0", BUILD_ID="1009-74";
 var ADMIN_EMAIL="mp65p@hotmail.com";
 var CAL_URL='https://handyassist-system.github.io/My-Schedule/';
 var KIND={food:{n:'食材',i:'🥬'},med:{n:'藥品',i:'💊'},daily:{n:'生活用品',i:'🧴'},kitchen:{n:'廚房用品',i:'🍳'},appliance:{n:'家電',i:'🔌'},other:{n:'其他',i:'📦'}};
@@ -735,6 +735,27 @@ if('serviceWorker' in navigator){
     });
   });
 }
+
+/* 手機上空白的日期欄看不出是什麼：沒選日期時，格子裡顯示「選擇日期」（日期被程式自動帶入也會跟著隱藏） */
+(function(){
+  if(!(window.matchMedia && matchMedia("(pointer:coarse)").matches)) return;
+  function wire(inp){
+    if(inp.dataset.ph) return; inp.dataset.ph="1";
+    var par=inp.parentElement; if(!par) return;
+    if(getComputedStyle(par).position==="static") par.style.position="relative";
+    var sp=document.createElement("span"); sp.textContent="選擇日期";
+    sp.style.cssText="position:absolute;pointer-events:none;color:#999;font-size:15px;white-space:nowrap;transform:translateY(-50%)";
+    par.appendChild(sp);
+    function place(){ sp.style.left=(inp.offsetLeft+14)+"px"; sp.style.top=(inp.offsetTop+inp.offsetHeight/2)+"px"; sp.style.display=(inp.value||inp.offsetParent===null)?"none":""; }
+    ["input","change","focus","blur"].forEach(function(e){ inp.addEventListener(e,place); });
+    try{ var vd=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
+      Object.defineProperty(inp,"value",{configurable:true,get:function(){return vd.get.call(this);},set:function(v){vd.set.call(this,v);place();}}); }catch(e){}
+    place(); setTimeout(place,50);
+  }
+  function scan(){ document.querySelectorAll("input[type=date]").forEach(wire); }
+  new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true});
+  window.addEventListener("load",scan); scan();
+})();
 </script>
 </body>
 </html>
