@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-106";
+const BUILD_ID = "1009-107";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -3487,7 +3487,8 @@ function moveGoal(id, dir){           // 在同一年、未完成的目標之間
   const yr=new Date().getFullYear();
   const all=Object.entries(state.goals||{}).map(([k,g])=>normalizeGoal(Object.assign({id:k},g)));
   const me=all.find(g=>g.id===id); if(!me) return;
-  const list=all.filter(g=>String(g.year||yr)===String(me.year||yr) && !(function(){ try{ return !!goalProgress(g).complete; }catch(e){ return false; } })()).sort((a,b)=>_ordOf(a)-_ordOf(b));
+  const _cat=function(g){ return CAT_ORDER.indexOf(g.category)>=0?g.category:"other"; };
+  const list=all.filter(g=>String(g.year||yr)===String(me.year||yr) && _cat(g)===_cat(me) && !(function(){ try{ return !!goalProgress(g).complete; }catch(e){ return false; } })()).sort((a,b)=>_ordOf(a)-_ordOf(b));
   const i=list.findIndex(g=>g.id===id), j=i+dir; if(i<0||j<0||j>=list.length) return;
   const t=list[i]; list[i]=list[j]; list[j]=t;
   list.forEach((g,n)=>{ const v=(n+1)*1000; if(Number(g.order)!==v) saveGoalPatch(g.id,{order:v}); });
@@ -3719,8 +3720,16 @@ function renderGoals(){
     ov.textContent=((yf&&yf!=="all")?yf+" 年 ":"全部 ")+arr.length+" 個目標，已達成 "+nd+" 個"+(pcts.length?"，平均達成 "+Math.round(pcts.reduce((a,b)=>a+b,0)/pcts.length)+"%":"");
     wrap.appendChild(ov); }
   const active=arr.filter(g=>!isDone(g)), finished=arr.filter(isDone);
-  active.forEach((g,k)=>{
-    wrap.appendChild(window._goalOpen===g.id ? goalOpenCard(g) : goalRow(g, active.length>1 ? {first:k===0,last:k===active.length-1} : null)); });
+  const _ck=function(g){ return CAT_ORDER.indexOf(g.category)>=0?g.category:"other"; };
+  CAT_ORDER.forEach(function(cat){
+    const grp=active.filter(g=>_ck(g)===cat); if(!grp.length) return;
+    const gh=document.createElement("div"); gh.className="group-head";
+    gh.innerHTML='<i class="dot" style="background:'+catColor(cat)+'"></i>'+CAT_ICON[cat]+' '+esc(CAT_LABEL[cat])+'<span class="gcount">'+grp.length+'</span>';
+    wrap.appendChild(gh);
+    grp.forEach(g=>{
+      const peers=grp.filter(x=>String(x.year||yr)===String(g.year||yr)), k=peers.indexOf(g);
+      wrap.appendChild(window._goalOpen===g.id ? goalOpenCard(g) : goalRow(g, peers.length>1 ? {first:k===0,last:k===peers.length-1} : null)); });
+  });
   if(finished.length){
     const open=!!window._goalsDoneOpen || active.length===0;
     const head=document.createElement("button");
@@ -4173,7 +4182,7 @@ function applyGoalPreset(k){
   const p=GOAL_PRESETS[k]; if(!p) return;
   goalPreset=k;
   $("g_title").value=p.title; $("g_type").value=p.kind; setGoalUnit(p.unit);
-  if($("g_target")) $("g_target").value=p.target0?"0":"";
+  if($("g_target")) $("g_target").value=p.target0?"0":""; if(window._gDirUpd) setTimeout(window._gDirUpd,0);
   if(p.cat) setIconPick("g_category", p.cat);
   goalFields=p.fields.map(n=>({name:n,target:""}));
   document.querySelectorAll("[data-pre]").forEach(b=>b.classList.toggle("on", b.getAttribute("data-pre")===k));
@@ -4200,12 +4209,12 @@ function openGoalForm(goal){
   goalFields=(Array.isArray(g.fields)&&g.fields.length>=2&&g.mode==='last')?g.fields.map(f=>({name:f.name||"",target:f.target!=null?f.target:""})):[];
   const multi=goalMembers.length>1 || !!(goalMembers[0]&&goalMembers[0].name);
   const t0=goalMembers[0]&&goalMembers[0].target!=null?goalMembers[0].target:"";
-  const moreOpen=multi||!!g.note;
+  const moreOpen=multi||!!g.note||!!g.startDate||!!g.targetDate||!!g.remind||goalFields.length>=2;
   const _st0=(()=>{ if(!isEdit||multi||kind!=="last") return ""; const v=memberStat(g,goalMembers[0]||{}).st; return v==null?"":v; })();
   if(isEdit && kind==="last" && !(goalFields.length>=2)) goalMembers.forEach(m=>{ const v=memberStat(g,m).st; m.cur=(v==null?"":v); });
   const html=
     '<div class="field" style="display:flex;align-items:center;gap:10px"><label style="margin:0">年度</label><input id="g_year" type="number" value="'+yr+'" style="width:100px"></div>'+
-    (isEdit?'':'<div style="font-size:12.5px;color:var(--muted);margin:0 0 10px;line-height:1.5">目標是要花一段時間才能達成的事。一天內做得完的，請記在記事。</div><div class="g-seg" id="g_seg"><button type="button" data-gmode="num" class="on">量化目標<small>記數字，例如體重、存錢</small></button><button type="button" data-gmode="list">階段目標<small>分步驟，例如出國、搬家</small></button></div>')+
+    (isEdit?'':'<div class="g-seg" id="g_seg"><button type="button" data-gmode="num" class="on">量化目標<small>記數字，例如體重、存錢</small></button><button type="button" data-gmode="list">階段目標<small>分步驟，例如出國、搬家</small></button></div>')+
     '<div class="field"><label>分類</label>'+iconPicker("g_category", CAT_ORDER, CAT_LABEL, CAT_ICON, cat)+'</div>'+
     '<div class="field g-prewrap"><label>目標名稱</label><div class="g-namerow"><input id="g_title" autocomplete="off" value="'+esc(g.title||"")+'" placeholder="例如：減重、運動、血壓">'+
       (isEdit?'':'<button type="button" class="g-prebtn" id="g_prebtn">常用 ▾</button>')+'</div>'+
@@ -4218,15 +4227,25 @@ function openGoalForm(goal){
       '</select></div>'+
     '</div>'+
     '<div id="g_numbox"'+(kind==="list"?' style="display:none"':'')+'>'+
-      '<div class="field" id="g_unitbox"><label>單位</label>'+_unitSelect(g.unit||"")+'</div>'+
       '<div style="display:flex;align-items:flex-end;gap:8px">'+
         '<div class="field" id="g_curbox" style="display:none;flex:1;min-width:0"><label id="g_curlabel">現在（選填）</label><input id="g_cur" type="number" step="any" inputmode="decimal" autocomplete="off" value="'+esc(_st0)+'"></div>'+
         '<span id="g_arrow" style="display:none;padding-bottom:24px;color:var(--muted)">→</span>'+
         '<div class="field" id="g_single" style="flex:1;min-width:0'+(multi?';display:none':'')+'"><label>目標值<span id="g_unitnote" style="color:var(--faint,#999)"></span></label><input id="g_target" type="number" step="any" value="'+t0+'"></div>'+
       '</div>'+
       '<div id="g_curhint" style="display:none;font-size:12px;color:var(--muted);margin:-6px 0 10px">不填現在，就用第一次記錄的值當起點</div>'+
+      '<div class="field" id="g_unitbox"><label>單位</label>'+_unitSelect(g.unit||"")+'</div>'+
+      '<div id="g_fieldsbox" style="display:none"><div class="label-row"><label>項目（現在值、目標值）</label><span class="manage-link" id="g_addfield">＋ 再加一項</span></div><div id="g_fieldlist"></div></div>'+
+    '</div>'+
+    '<div id="g_msbox"'+(kind==="list"?"":' style="display:none"')+'>'+
+      '<div class="label-row"><label>階段 <span style="color:var(--faint,#999);font-weight:400">期限（選填）</span></label><span class="manage-link" id="g_addms">＋ 加一個</span></div>'+
+      '<div id="g_mslist"></div>'+
+    '</div>'+
+    '<button type="button" class="btn-ghost" id="g_moretoggle" style="width:100%;margin:2px 0 10px">'+(moreOpen?"收起 ▴":"更多選項 ▾")+'</button>'+
+    '<div id="g_more"'+(moreOpen?'':' style="display:none"')+'>'+
+    '<div class="field"><label>期間（選填）</label><div style="display:flex;align-items:flex-end;gap:8px"><div style="flex:1;min-width:0"><div class="dcap">開始日</div><input id="g_sdate" type="date" value="'+esc(g.startDate||"")+'" aria-label="開始日"></div><span style="padding-bottom:12px">～</span><div style="flex:1;min-width:0"><div class="dcap">結束日</div><input id="g_tdate" type="date" value="'+esc(g.targetDate||"")+'" aria-label="結束日"></div></div></div>'+
+      '<div class="field" id="g_remindbox"><label>多久記錄一次（選填）</label><select id="g_remind"><option value="">不提醒</option><option value="day"'+(g.remind==="day"?" selected":"")+'>每天</option><option value="week"'+(g.remind==="week"?" selected":"")+'>每週</option><option value="month"'+(g.remind==="month"?" selected":"")+'>每月</option></select></div>'+
       '<div id="g_tofields" style="display:none;margin:-2px 0 12px"><span class="manage-link" id="g_tofields_btn">＋ 再加一項（例如血壓再加舒張）</span></div>'+
-      '<div id="g_multibox">'+
+    '<div id="g_multibox">'+
         '<input type="checkbox" id="g_multi" style="display:none"'+(multi?" checked":"")+'>'+
         '<div id="g_tomulti" style="margin:-2px 0 12px'+(multi?';display:none':'')+'"><span class="manage-link" id="g_tomulti_btn">＋ 加一個人（各自記錄）</span></div>'+
         '<div id="g_membersbox"'+(multi?'':' style="display:none"')+'>'+
@@ -4234,16 +4253,6 @@ function openGoalForm(goal){
           '<div id="g_memlist"></div>'+
         '</div>'+
       '</div>'+
-      '<div id="g_fieldsbox" style="display:none"><div class="label-row"><label>項目（現在值、目標值）</label><span class="manage-link" id="g_addfield">＋ 再加一項</span></div><div id="g_fieldlist"></div></div>'+
-    '</div>'+
-    '<div id="g_msbox"'+(kind==="list"?"":' style="display:none"')+'>'+
-      '<div class="label-row"><label>階段 <span style="color:var(--faint,#999);font-weight:400">期限（選填）</span></label><span class="manage-link" id="g_addms">＋ 加一個</span></div>'+
-      '<div id="g_mslist"></div>'+
-    '</div>'+
-    '<div class="field"><label>期間（選填）</label><div style="display:flex;align-items:flex-end;gap:8px"><div style="flex:1;min-width:0"><div class="dcap">開始日</div><input id="g_sdate" type="date" value="'+esc(g.startDate||"")+'" aria-label="開始日"></div><span style="padding-bottom:12px">～</span><div style="flex:1;min-width:0"><div class="dcap">結束日</div><input id="g_tdate" type="date" value="'+esc(g.targetDate||"")+'" aria-label="結束日"></div></div></div>'+
-      '<div class="field" id="g_remindbox"><label>多久記錄一次（選填）</label><select id="g_remind"><option value="">不提醒</option><option value="day"'+(g.remind==="day"?" selected":"")+'>每天</option><option value="week"'+(g.remind==="week"?" selected":"")+'>每週</option><option value="month"'+(g.remind==="month"?" selected":"")+'>每月</option></select></div>'+
-    '<button type="button" class="btn-ghost" id="g_moretoggle" style="width:100%;margin:2px 0 10px">'+(moreOpen?"收起 ▴":"更多選項 ▾")+'</button>'+
-    '<div id="g_more"'+(moreOpen?'':' style="display:none"')+'>'+
       '<div class="field"><label>備註</label><textarea id="g_note">'+esc(g.note||"")+'</textarea></div>'+
     '</div>';
   openSheet(isEdit?"編輯目標":"新增目標", html,
@@ -4275,6 +4284,10 @@ function openGoalForm(goal){
   if(window._gMenuClose) $("sheet").removeEventListener("click", window._gMenuClose);
   window._gMenuClose=function(e){ const m=$("g_premenu"); if(m && m.style.display!=="none" && !e.target.closest("#g_premenu,#g_prebtn")) m.style.display="none"; };
   $("sheet").addEventListener("click", window._gMenuClose);
+  { const _upd=function(){ const h=$("g_curhint"); if(!h||_goalEditing) return; const c=($("g_cur")||{}).value, t=($("g_target")||{}).value;
+      if(c!==""&&c!=null&&t!==""&&t!=null&&!isNaN(Number(c))&&!isNaN(Number(t))){ const a=Number(c), b=Number(t); h.textContent=a===b?"現在和目標一樣，請改目標值":(fmtNum(a)+" → "+fmtNum(b)+"：往"+(b<a?"下降":"上升")); }
+      else h.textContent="不填現在，就用第一次記錄的值當起點"; };
+    ["g_cur","g_target"].forEach(function(i){ if($(i)) $(i).addEventListener("input",_upd); }); window._gDirUpd=_upd; }
   $("g_tofields_btn").addEventListener("click", function(){ const t=(($("g_target")||{}).value||""), c=(($("g_cur")||{}).value||""); goalFields=[{name:"",target:t,cur:c},{name:"",target:"",cur:""}]; syncNumUI(); });
   $("g_addfield").addEventListener("click", function(){ if(goalFields.length>=3){ toast("最多 3 項"); return; } goalFields.push({name:"",target:"",cur:""}); syncNumUI(); });
   $("g_moretoggle").addEventListener("click", function(){
@@ -4354,6 +4367,9 @@ function saveGoal(id, prev){
   const title=$("g_title").value.trim(); if(!title){ toast("請輸入目標名稱"); return; }
   if($("g_sdate").value && $("g_tdate").value && $("g_sdate").value>$("g_tdate").value){ toast("結束日要在開始日之後"); return; }
   const kind=$("g_type").value;
+  if(kind==="last" && !id && !($("g_multi")||{}).checked && goalFields.length<2){
+    const _c=(($("g_cur")||{}).value||"").trim(), _t=(($("g_target")||{}).value||"").trim();
+    if(_c!=="" && _t!=="" && !isNaN(Number(_c)) && !isNaN(Number(_t)) && Number(_c)===Number(_t)){ toast("現在和目標一樣，請改目標值"); return; } }
   if(kind==="sum"){
     const _tv=[]; if(($("g_multi")||{}).checked) goalMembers.forEach(m=>{ if((m.name||"").trim()) _tv.push(m.target); }); else _tv.push($("g_target").value);
     if(_tv.some(v=>v!=="" && v!=null && !isNaN(Number(v)) && Number(v)<=0)){ toast("目標值要大於 0"); return; }
