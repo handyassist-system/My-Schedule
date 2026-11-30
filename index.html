@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-103";
+const BUILD_ID = "1009-105";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1841,6 +1841,11 @@ function _needRec(name){            // 庫存裡同名、標了待買的那一�
   const k=_nmKey(name), st=state.stock||{}; let hit=null;
   Object.keys(st).forEach(function(id){ const x=st[id]; if(!hit && x && x.need && _nmKey(x.name)===k) hit=[id,x]; });
   return hit;
+}
+function _needTag(title){          // 庫存待買標記：跟庫存來的卡片一樣，後面接類別（例如 🥬 食材）
+  const nd=_needRec(title); if(!nd) return "";
+  const k=(STK_KINDS.filter(function(x){return x[0]===nd[1].kind;})[0]||["","",""]);
+  return '<span>📦 庫存待買</span> '+(k[1]?'<span>'+k[2]+' '+esc(k[1])+'</span> ':'');
 }
 function _stockNeedList(){          // 要顯示在待購清單的庫存待買項（同名的真採購項目已存在就不重複顯示）
   const real={}; curEntries().forEach(function(e){ const r=e[1]; if(r && r.category==="shopping" && !isDone(r)) real[_nmKey(r.title)]=1; });
@@ -2864,7 +2869,7 @@ function shopCardEl(r){
         '<button class="check" data-check>'+'</button>'+
         '<div class="body">'+
           '<div class="row1">'+(r.urgent?'<span class="urg-badge">❗️</span>':'')+'<span class="name">'+esc(r.title)+'</span></div>'+
-          '<div class="meta">'+(_needRec(r.title)?'<span>📦 庫存待買</span> ':'')+'<span class="qty">數量 '+esc(r.qty||1)+'</span>'+
+          '<div class="meta">'+_needTag(r.title)+((_needRec(r.title)&&Number(r.qty||1)===1)?'':'<span class="qty">數量 '+esc(r.qty||1)+'</span>')+
             (r.amount!=null&&r.amount!==""?' <span>💰 '+esc(r.amount)+'</span>':'')+
             (r.dateStart?(_shopDue(r)?' <span style="color:#e08a00;font-weight:600">🔔 待買</span>':' <span>📅 '+mdWk(r.dateStart)+'</span>'):'')+
             (hasRepeat(r)?' <span>'+repeatText(r.repeat)+'</span>':'')+
@@ -2911,7 +2916,7 @@ function renderShop(){
         '<button class="check" data-check title="已到貨"></button>'+
         '<div class="body">'+
           '<div class="row1">'+(r.urgent?'<span class="urg-badge">❗️</span>':'')+'<span class="name">'+esc(r.title)+'</span></div>'+
-          '<div class="meta">'+(_needRec(r.title)?'<span>📦 庫存待買</span> ':'')+etaTxt+' <span class="qty">數量 '+esc(r.qty||1)+'</span>'+
+          '<div class="meta">'+_needTag(r.title)+etaTxt+((_needRec(r.title)&&Number(r.qty||1)===1)?'':' <span class="qty">數量 '+esc(r.qty||1)+'</span>')+
             (r.amount!=null&&r.amount!==""?' <span>💰 '+esc(r.amount)+'</span>':'')+
           '</div>'+
           (r.note?'<div class="note">'+esc(r.note)+'</div>':'')+
