@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-107";
+const BUILD_ID = "1009-108";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1400,7 +1400,7 @@ function _showLoginPage(){ var l=$("login"); if(l){ l.classList.remove("hidden")
 // 切回 app 時重新確認方案：客戶付款、後台開通後，不用手動關掉重開
 var _planChk = { at:0, busy:false };
 document.addEventListener("visibilitychange", async function(){
-  if(document.visibilityState!=="visible" || _planChk.busy) return;
+  if(document.visibilityState!=="visible" || _planChk.busy || window._pvOn) return;   // 預覽中不驗證方案（不寫任何資料）
   var cur = (state.user ? {email:state.user, plan:state.plan, expiry:state.expiry} : null);
   if(!cur || !cur.email || String(cur.email).toLowerCase()==="mp65p@hotmail.com") return;   // 管理員（含預覽方案）不處理
   if(Date.now()-_planChk.at < 30000) return;
@@ -1677,7 +1677,7 @@ function enterApp(){
   try{
 
     renderVerTag();   // 登入後才知道是不是管理員，這時再決定要不要顯示更新編號
-    var _newUser = localStorage.getItem(AUTH_KEY) || state.user;
+    var _newUser = window._pvUser || localStorage.getItem(AUTH_KEY) || state.user;
     if(state._boundUser && state._boundUser !== _newUser && !LOCAL_MODE){   // 換帳號 → 斷開舊綁定、清狀態
       var ob = isEmail(state._boundUser) ? "users/"+emailKey(state._boundUser)+"/" : "";
       try{ ["records","people","calendars","goals","stock","stockCfg"].forEach(function(p){ db.ref(ob+p).off(); }); }catch(e){}
@@ -1722,6 +1722,7 @@ function applyPlanLocks(){
   var ub=$("upgradeBtn"); if(ub) ub.style.display=(state.plan!=="full"&&state.plan!=="admin")?"":"none";  // 完整版/admin外都顯示升級(含試用)
 }
 function doLogout(){
+  if(window._pvOn){ try{ previewMode.stop(); }catch(e){} return; }   // 預覽中不登出：只結束預覽
   if(!confirm("確定要登出嗎？")) return;    // 防誤觸（登出保留原生對話框，確保一定看得到）
   // 斷開目前使用者的所有綁定（趁 state.user 還在，uref 才指對空間）
   try{ uref("records").off(); }catch(e){}
@@ -5549,21 +5550,59 @@ function appHandleBack(){
   };
 })();
 
-/* 預覽設定：生活管家 */
+/* ===== 預覽用：記憶體資料庫（只存在這一頁，不讀也不寫 Firebase）===== */
+function makeMemDB(){
+  var root={".info":{serverTimeOffset:0}}, ls=[];
+  function parts(p){ return String(p||"").split("/").filter(Boolean); }
+  function clone(v){ return v==null?v:JSON.parse(JSON.stringify(v)); }
+  function get(p){ var o=root, a=parts(p); for(var i=0;i<a.length;i++){ if(o==null||typeof o!=="object") return undefined; o=o[a[i]]; } return o; }
+  function prune(o){ if(!o||typeof o!=="object") return; Object.keys(o).forEach(function(k){ var v=o[k]; if(v&&typeof v==="object"){ prune(v); if(!Object.keys(v).length) delete o[k]; } }); }
+  function put(p,v){ var a=parts(p); if(!a.length){ root=(v==null?{}:clone(v)); return; } var o=root;
+    for(var i=0;i<a.length-1;i++){ if(o[a[i]]==null||typeof o[a[i]]!=="object") o[a[i]]={}; o=o[a[i]]; }
+    if(v==null) delete o[a[a.length-1]]; else o[a[a.length-1]]=clone(v); prune(root); }
+  function snap(p){ var v=get(p); v=(v===undefined?null:clone(v)); var a=parts(p); return {val:function(){return clone(v);}, exists:function(){return v!=null;}, key:a.length?a[a.length-1]:null}; }
+  function notify(){ setTimeout(function(){ ls.slice().forEach(function(l){ var s=snap(l.path), j=JSON.stringify(s.val()); if(j!==l.last){ l.last=j; try{ l.cb(s); }catch(e){} } }); },0); }
+  function genKey(){ return "pv"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+  function ref(p){
+    var a=parts(p), r={ key:a.length?a[a.length-1]:null,
+      on:function(ev,cb){ var l={path:p,cb:cb,last:undefined}; ls.push(l); setTimeout(function(){ var s=snap(p); l.last=JSON.stringify(s.val()); try{ cb(s); }catch(e){} },0); return cb; },
+      off:function(){ ls=ls.filter(function(l){ return l.path!==p; }); },
+      once:function(){ return Promise.resolve(snap(p)); },
+      set:function(v){ put(p,v); notify(); return Promise.resolve(); },
+      update:function(o){ Object.keys(o||{}).forEach(function(k){ put(p+"/"+k,o[k]); }); notify(); return Promise.resolve(); },
+      remove:function(){ put(p,null); notify(); return Promise.resolve(); },
+      child:function(k){ return ref(p+"/"+k); },
+      push:function(v){ var c=ref(p+"/"+genKey()); if(v!==undefined) c.set(v); return c; }
+    };
+    return r;
+  }
+  return { ref:ref };
+}
+
+/* 預覽設定：生活管家
+   預覽 = 一份全新的空白資料（只存在記憶體），不讀也不寫你自己的資料；
+   從這裡跳去庫存管理時，用 sessionStorage 的 pv_mode 告訴它也用空白預覽。 */
 previewMode.init({
   modes: ['free','trial','full'],
   apply: function(mode){
+    if(!window._pvOn){
+      try{ ["records","people","calendars","goals","stock","stockCfg"].forEach(function(p){ uref(p).off(); }); }catch(e){}   // 先放掉真實資料的監聽
+      window._pvOn = true;
+    }
+    db = makeMemDB();
+    state.recordsBound=false; state.peopleBound=false; state.calendarsBound=false; state.goalsBound=false; state.stockBound=false;
+    state.records={}; state.people={}; state.goals={}; state.calendars={}; state.stock={}; state.stockCfg={};
+    state._boundUser=null; window._pvUser="preview@preview.local"; state.user=window._pvUser;
     state.plan = mode; state.isAdmin = false;
+    try{ sessionStorage.setItem("pv_mode", mode); }catch(e){}
     var ap=document.getElementById("adminPanel"); if(ap) ap.classList.add("hidden");
     var app=document.getElementById("app"); if(app) app.style.paddingTop="44px";
     enterApp();
   },
   exit: function(){
-    var u = auth && auth.currentUser;
-    if(!u || String(u.email||"").toLowerCase()!==ADMIN_EMAIL){ location.reload(); return; }
-    state.plan="full"; state.isAdmin=true;
-    var app=document.getElementById("app"); if(app) app.style.paddingTop="";
-    enterApp();
+    try{ sessionStorage.removeItem("pv_mode"); }catch(e){}
+    window._pvOn=false; window._pvUser=null;
+    location.reload();      // 重新載入：回到你自己的資料，最乾淨
   }
 });
 

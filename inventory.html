@@ -178,7 +178,7 @@ main{max-width:560px;margin:0 auto;padding:6px 14px}
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script>
-var APP_VER="v2.0", BUILD_ID="1009-74";
+var APP_VER="v1.0", BUILD_ID="1009-75";
 var ADMIN_EMAIL="mp65p@hotmail.com";
 var CAL_URL='https://handyassist-system.github.io/My-Schedule/';
 var KIND={food:{n:'食材',i:'🥬'},med:{n:'藥品',i:'💊'},daily:{n:'生活用品',i:'🧴'},kitchen:{n:'廚房用品',i:'🍳'},appliance:{n:'家電',i:'🔌'},other:{n:'其他',i:'📦'}};
@@ -195,7 +195,37 @@ var firebaseConfig={
   messagingSenderId:"301172719437",
   appId:"1:301172719437:web:83c981eea84caf77c38104"
 };
-var db=null, FB_READY=false;
+var db=null, FB_READY=false, PV='';
+try{ PV=sessionStorage.getItem('pv_mode')||''; }catch(e){}   // 從生活管家「預覽使用者畫面」過來：用空白資料，不讀不寫真實資料
+/* ===== 預覽用：記憶體資料庫（只存在這一頁，不讀也不寫 Firebase）===== */
+function makeMemDB(){
+  var root={".info":{serverTimeOffset:0}}, ls=[];
+  function parts(p){ return String(p||"").split("/").filter(Boolean); }
+  function clone(v){ return v==null?v:JSON.parse(JSON.stringify(v)); }
+  function get(p){ var o=root, a=parts(p); for(var i=0;i<a.length;i++){ if(o==null||typeof o!=="object") return undefined; o=o[a[i]]; } return o; }
+  function prune(o){ if(!o||typeof o!=="object") return; Object.keys(o).forEach(function(k){ var v=o[k]; if(v&&typeof v==="object"){ prune(v); if(!Object.keys(v).length) delete o[k]; } }); }
+  function put(p,v){ var a=parts(p); if(!a.length){ root=(v==null?{}:clone(v)); return; } var o=root;
+    for(var i=0;i<a.length-1;i++){ if(o[a[i]]==null||typeof o[a[i]]!=="object") o[a[i]]={}; o=o[a[i]]; }
+    if(v==null) delete o[a[a.length-1]]; else o[a[a.length-1]]=clone(v); prune(root); }
+  function snap(p){ var v=get(p); v=(v===undefined?null:clone(v)); var a=parts(p); return {val:function(){return clone(v);}, exists:function(){return v!=null;}, key:a.length?a[a.length-1]:null}; }
+  function notify(){ setTimeout(function(){ ls.slice().forEach(function(l){ var s=snap(l.path), j=JSON.stringify(s.val()); if(j!==l.last){ l.last=j; try{ l.cb(s); }catch(e){} } }); },0); }
+  function genKey(){ return "pv"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+  function ref(p){
+    var a=parts(p), r={ key:a.length?a[a.length-1]:null,
+      on:function(ev,cb){ var l={path:p,cb:cb,last:undefined}; ls.push(l); setTimeout(function(){ var s=snap(p); l.last=JSON.stringify(s.val()); try{ cb(s); }catch(e){} },0); return cb; },
+      off:function(){ ls=ls.filter(function(l){ return l.path!==p; }); },
+      once:function(){ return Promise.resolve(snap(p)); },
+      set:function(v){ put(p,v); notify(); return Promise.resolve(); },
+      update:function(o){ Object.keys(o||{}).forEach(function(k){ put(p+"/"+k,o[k]); }); notify(); return Promise.resolve(); },
+      remove:function(){ put(p,null); notify(); return Promise.resolve(); },
+      child:function(k){ return ref(p+"/"+k); },
+      push:function(v){ var c=ref(p+"/"+genKey()); if(v!==undefined) c.set(v); return c; }
+    };
+    return r;
+  }
+  return { ref:ref };
+}
+
 try{ if(typeof firebase!=='undefined'){ firebase.initializeApp(firebaseConfig); db=firebase.database(); FB_READY=true; } }catch(e){ FB_READY=false; }
 
 var userEmail=null, items=[], locs=null, cfg=Object.assign({},DEFAULT_CFG);
@@ -251,8 +281,9 @@ function isAlert(it){ var s=statusOf(it); return !!s && s.st!=='ok' && !(it.kind
 /* ───────── 資料（users/<key>/stock）───────── */
 function base(){ return 'users/'+emailKey(userEmail)+'/'; }
 function cacheKey(){ return 'stock_cache_'+emailKey(userEmail); }
-function saveCache(){ try{ localStorage.setItem(cacheKey(),JSON.stringify({items:items,locs:locs,cfg:cfg})); }catch(e){} }
+function saveCache(){ if(PV) return; try{ localStorage.setItem(cacheKey(),JSON.stringify({items:items,locs:locs,cfg:cfg})); }catch(e){} }
 function loadCache(){
+  if(PV) return;
   try{ var c=JSON.parse(localStorage.getItem(cacheKey())||'null'); if(c){ items=c.items||[]; locs=c.locs||null; cfg=Object.assign({},DEFAULT_CFG,c.cfg||{}); } }catch(e){}
 }
 function customLocs(){ return (locs||[]).filter(function(l){ return l && DEFAULT_LOCS.indexOf(l)<0 && OLD_DEFAULT_LOCS.indexOf(l)<0; }); }
@@ -671,10 +702,23 @@ function verifyAccess(allow,deny){
     });
   }).catch(function(e){ if(isPermDenied(e)){deny("free");return;} fromCache(); });
 }
+function startPreview(){
+  db=makeMemDB(); READONLY=(PV==='free');
+  var names={free:'免費版',trial:'試用中',full:'完整版'};
+  var b=document.createElement('div'); b.id='pvBar';
+  b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:10060;background:#B45309;color:#fff;font-size:13px;text-align:center;padding:9px 12px;padding-top:calc(9px + env(safe-area-inset-top,0px))';
+  b.innerHTML='🧪 '+(names[PV]||PV)+'預覽中<button type="button" id="pvEnd" style="background:rgba(255,255,255,.22);color:#fff;border:none;border-radius:999px;padding:4px 12px;font-size:12px;font-family:inherit;margin-left:10px;cursor:pointer;min-height:30px">結束預覽</button>';
+  document.body.appendChild(b);
+  $('pvEnd').onclick=function(){ try{ sessionStorage.removeItem('pv_mode'); }catch(e){} location.href=CAL_URL; };
+  $('appWrap').style.paddingTop='44px';
+  if(READONLY) $('roBar').style.display='flex';
+  render(); listen(); render();
+}
 function enter(email){
   userEmail=email;
   try{ $('verTag').textContent=APP_VER+(String(email).toLowerCase()===ADMIN_EMAIL?' · '+BUILD_ID:''); }catch(e){}
   $('loginPage').style.display='none'; $('appWrap').style.display='block';
+  if(PV){ startPreview(); return; }
   loadCache(); render();
   function go(){ migrateOnce(function(){ listen(); render(); }); }
   verifyAccess(function(){READONLY=false;go();},function(){READONLY=true;$('roBar').style.display='flex';go();});
@@ -682,6 +726,7 @@ function enter(email){
 (function(){
   var auth=null; try{ if(FB_READY&&firebase.auth) auth=firebase.auth(); }catch(e){}
   function showLogin(){ $('loginPage').style.display='flex'; }
+  if(PV){ enter('preview@preview.local'); return; }   // 預覽：不用登入、不驗證方案
   if(!auth){ var last=null; try{last=localStorage.getItem('cal_auth');}catch(e){} if(last&&last.indexOf('@')>=0) enter(last); else showLogin(); return; }
   var settled=false, unsub=auth.onAuthStateChanged(function(u){
     if(u&&u.email){ if(!settled){settled=true;try{unsub();}catch(e){} enter(u.email);} }
