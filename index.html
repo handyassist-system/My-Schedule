@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-109";
+const BUILD_ID = "1009-110";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -2593,7 +2593,19 @@ function latestPendingOccUpTo(r, today){
 function occInOvPeriod(r){
   const y=$("ovYear").value, m=$("ovMonth").value, d=$("ovDay").value;
   const pad=k=>String(k).padStart(2,"0");
-  if(!y){ const nx=firstOccOnOrAfter(r, ymd(new Date())); return nx?[nx]:[]; }
+  if(!y){
+    // 未完成（沒在搜尋）：先看有沒有「過去沒完成」的（只取最近一筆，放逾期）；沒有才取「下一次還沒完成」的
+    const _pend = $("ovStatus").value==="pending" && !(($("ovSearch")||{}).value||"").trim();
+    if(_pend && !r.isLog){
+      const todayS=ymd(new Date());
+      const od=latestPendingOccUpTo(r, dayBefore(todayS));
+      if(od) return [od];
+      const dd=new Date(todayS+"T00:00:00");
+      for(let i=0;i<400;i++){ const ds=ymd(dd); if(occursOn(r,ds) && !isDoneOn(r,ds)) return [ds]; dd.setDate(dd.getDate()+1); }
+      return [];
+    }
+    const nx=firstOccOnOrAfter(r, ymd(new Date())); return nx?[nx]:[];
+  }
   if(m && d){ const ds=y+"-"+pad(m)+"-"+pad(d); return occursOn(r,ds)?[ds]:[]; }
   const year=Number(y), out=[];
   const months = m ? [Number(m)] : [1,2,3,4,5,6,7,8,9,10,11,12];

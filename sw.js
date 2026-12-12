@@ -1,4 +1,4 @@
-// build 1009-109（每次更新 app 都改這行，瀏覽器才會抓新版）
+// build 1009-110（總覽：重複事項逾期顯示）
 // 生活管家 Service Worker
 const CACHE_NAME = 'cal-cache-v7';
 const CORE = [
