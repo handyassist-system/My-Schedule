@@ -1,4 +1,4 @@
-// build 1009-110（總覽：重複事項逾期顯示）
+// build 1009-112（升級頁功能名稱文字修正）
 // 生活管家 Service Worker
 const CACHE_NAME = 'cal-cache-v7';
 const CORE = [

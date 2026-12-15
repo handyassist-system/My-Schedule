@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-110";
+const BUILD_ID = "1009-112";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -6184,15 +6184,14 @@ upgradeSheet.init({
     ['行事曆本數', '1 本', '不限'],
     ['一頁總覽', false, true],
     ['目標追蹤', false, true],
-    ['急迫標記、倒數提醒', false, true],
+    ['急迫標記（排在最上面）', false, true],
     ['待購清單', false, true],
-    ['庫存管理', false, true],
-    ['食材過期、家電保固提醒', false, true],
+    ['庫存管理（含過期、保固提醒）', false, true],
     ['多人共同目標', false, true],
     ['家事分工指派', false, true],
     ['同帳號裝置數', '1 台', '3 台']
   ],
-  note:'試用期滿後轉為免費版，功能較少但不會到期，既有資料完整保留。'
+  note:'完整版同一帳號最多 3 台裝置，可與家人共用。試用期滿後轉為免費版，功能較少但不會到期，既有資料完整保留。'
 });
 </script>
 
