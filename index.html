@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-117";
+const BUILD_ID = "1009-118";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1430,6 +1430,8 @@ async function proceedLogin(email, manual){
       try{ localStorage.removeItem(AUTH_KEY); }catch(e){}
       _showLoginPage(); return false;
     }
+    // 驗證後舊的登入憑證可能還沒更新，這裡先換新憑證（失敗不影響登入）
+    try{ await _cu.reload(); await _cu.getIdToken(true); }catch(e){}
     state.isAdmin=true; state.user=email; state.plan="full";
     localStorage.setItem(AUTH_KEY,email);
     enterApp(); return true;
