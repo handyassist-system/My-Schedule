@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-113";
+const BUILD_ID = "1009-116";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1424,6 +1424,12 @@ document.addEventListener("visibilitychange", async function(){
 async function proceedLogin(email, manual){
   email=String(email||"");
   if(email.toLowerCase()===ADMIN_EMAIL){
+    // 管理員必須是 Firebase 目前真的登入的人；只靠手機裡存的 Email 不算（沒網路時也不給管理員畫面）
+    var _cu = null; try{ _cu = auth && auth.currentUser; }catch(e){}
+    if(!_cu || String(_cu.email||"").toLowerCase()!==ADMIN_EMAIL){
+      try{ localStorage.removeItem(AUTH_KEY); }catch(e){}
+      _showLoginPage(); return false;
+    }
     state.isAdmin=true; state.user=email; state.plan="full";
     localStorage.setItem(AUTH_KEY,email);
     enterApp(); return true;
@@ -1525,12 +1531,22 @@ function openAdminPanel(){
   if(!state.isAdmin){ try{ toast("無管理員權限"); }catch(e){} return; }   // 守衛：非管理員一律擋下
   subsAdmin.open();   // 統一的跨 App 訂閱管理
 }
+// 另一個視窗／分頁換了登入的人：這個畫面重新載入，不要停在上一個人（尤其是管理員）的畫面
+(function(){
+  if(!auth) return;
+  try{
+    auth.onAuthStateChanged(function(u){
+      if(window._pvOn || !state.user || !u || !u.email) return;
+      if(String(u.email).toLowerCase() !== String(state.user).toLowerCase()){ location.reload(); }
+    });
+  }catch(e){}
+})();
 // 開 App 自動登入：以 Firebase 的登入身分為準（不再相信手機裡存的 email 或網址參數）
 async function autoLogin(){
   if(!auth){
     // Firebase 沒載入（多半是完全沒網路）→ 用上次登入的帳號進入離線模式，方案走 3 天寬限
     var saved; try{ saved=localStorage.getItem(AUTH_KEY); }catch(e){ saved=null; }
-    if(!saved || !isEmail(saved)) return false;
+    if(!saved || !isEmail(saved) || saved.toLowerCase()===ADMIN_EMAIL) return false;   // 沒網路時不用「手機存的信箱」進管理員
     return proceedLogin(saved, false);
   }
   var u=await waitAuthReady();
@@ -1736,6 +1752,7 @@ function doLogout(){
   localStorage.removeItem("cal_admin_on");
   try{ if(auth) auth.signOut(); }catch(e){}   // 登出 Firebase，下次要重新驗證
   _authReadyPromise=null;
+  var _abk=$("adminLoginBoxBack"); if(_abk) _abk.click();   // 管理員登入模式會收起一般登入欄位：登出時一併還原，不然登入頁只剩標題
   var _ab=$("adminLoginBox"); if(_ab) _ab.style.display="none";
   var _ap2=$("adminPwInput"); if(_ap2) _ap2.value="";
   $("app").classList.add("hidden");
@@ -2156,7 +2173,8 @@ function openCalManager(){
   html+='<div class="set-list">'
     + '<button type="button" class="set-row danger" id="logoutFromSettings">'
     + '<span class="ic">🚪</span><span class="tx">登出</span></button></div>'
-    + '<div class="set-foot">生活管家 ' + APP_VER + (state.isAdmin ? " · "+BUILD_ID : "") + '</div>';
+    + '<div class="set-foot">生活管家 ' + APP_VER + (state.isAdmin ? " · "+BUILD_ID : "") + '</div>'
+    + (state.isAdmin ? '<div class="set-foot">Email 已驗證：'+((function(){try{var u=firebase.auth().currentUser;return u?(u.emailVerified?"是":"否"):"未登入";}catch(e){return "無法讀取";}})())+'</div>' : '');
 
   openSettingsPage(html);
   var _cfs=$("calFromSettings");

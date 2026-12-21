@@ -1,4 +1,4 @@
-// build 1009-113（登入中顯示載入畫面，不閃登入頁）
+// build 1009-116（管理員設定頁顯示 Email 已驗證）
 // 生活管家 Service Worker
 const CACHE_NAME = 'cal-cache-v7';
 const CORE = [
