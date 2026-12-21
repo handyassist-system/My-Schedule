@@ -127,6 +127,9 @@ main{max-width:560px;margin:0 auto;padding:6px 14px}
 .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
 .ro{display:none;background:var(--amber-light);color:#8A6112;padding:10px 14px;font-size:13px;align-items:center;gap:10px}
 .ro a{background:#06C755;color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none;font-weight:700;font-size:12.5px}
+#lockPage{display:none;position:fixed;inset:0;align-items:center;justify-content:center;padding:24px;background:var(--bg);z-index:400}
+#lockPage .login-card .btns{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+#lockPage .login-card .btns a{display:block;text-decoration:none;border-radius:12px;padding:12px 22px;font-weight:700;font-size:14.5px}
 #loginPage{display:none;position:fixed;inset:0;align-items:center;justify-content:center;padding:24px;background:var(--bg)}
 .login-card{background:#fff;border-radius:20px;padding:30px 24px;text-align:center;box-shadow:var(--shadow);max-width:340px}
 .login-card .l{font-size:44px}.login-card h2{margin:8px 0;font-size:19px}.login-card p{color:var(--ink2);font-size:13.5px;line-height:1.8}
@@ -144,6 +147,18 @@ main{max-width:560px;margin:0 auto;padding:6px 14px}
     <h2>庫存管理</h2>
     <p>請先登入「生活管家」<br>登入後即可自動使用庫存管理</p>
     <button onclick="location.href='https://handyassist-system.github.io/My-Schedule/'">前往行事曆登入</button>
+  </div>
+</div>
+
+<div id="lockPage">
+  <div class="login-card">
+    <div class="l">🔒</div>
+    <h2>庫存管理</h2>
+    <p>庫存管理為完整版功能。<br>你的資料完整保留，升級後即可恢復使用。</p>
+    <div class="btns">
+      <a href="https://line.me/R/ti/p/@373pfdee" target="_blank" rel="noopener" style="background:#06C755;color:#fff">升級完整版</a>
+      <a href="https://handyassist-system.github.io/My-Schedule/" style="background:#fff;color:var(--ink2);border:1px solid #dfe3e8">回生活管家</a>
+    </div>
   </div>
 </div>
 
@@ -178,7 +193,7 @@ main{max-width:560px;margin:0 auto;padding:6px 14px}
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script>
-var APP_VER="v1.0", BUILD_ID="1009-79";
+var APP_VER="v1.0", BUILD_ID="1009-80";
 var ADMIN_EMAIL="mp65p@hotmail.com";
 var CAL_URL='https://handyassist-system.github.io/My-Schedule/';
 var KIND={food:{n:'食材',i:'🥬'},med:{n:'藥品',i:'💊'},daily:{n:'生活用品',i:'🧴'},kitchen:{n:'廚房用品',i:'🍳'},appliance:{n:'家電',i:'🔌'},other:{n:'其他',i:'📦'}};
@@ -702,8 +717,12 @@ function verifyAccess(allow,deny){
     });
   }).catch(function(e){ if(isPermDenied(e)){deny("free");return;} fromCache(); });
 }
+function showLock(){      // 免費版：整個鎖住，不讀、不顯示任何庫存資料
+  try{ $('appWrap').style.display='none'; $('loginPage').style.display='none'; $('lockPage').style.display='flex'; }catch(e){}
+}
 function startPreview(){
-  db=makeMemDB(); READONLY=(PV==='free');
+  if(PV==='free'){ showLock(); return; }
+  db=makeMemDB(); READONLY=false;
   var names={free:'免費版',trial:'試用中',full:'完整版'};
   var b=document.createElement('div'); b.id='pvBar';
   b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:10060;background:#B45309;color:#fff;font-size:13px;text-align:center;padding:9px 12px;padding-top:calc(9px + env(safe-area-inset-top,0px))';
@@ -711,17 +730,20 @@ function startPreview(){
   document.body.appendChild(b);
   $('pvEnd').onclick=function(){ try{ sessionStorage.removeItem('pv_mode'); }catch(e){} location.href=CAL_URL; };
   $('appWrap').style.paddingTop='44px';
-  if(READONLY) $('roBar').style.display='flex';
   render(); listen(); render();
 }
 function enter(email){
   userEmail=email;
   try{ $('verTag').textContent=APP_VER+(String(email).toLowerCase()===ADMIN_EMAIL?' · '+BUILD_ID:''); }catch(e){}
-  $('loginPage').style.display='none'; $('appWrap').style.display='block';
-  if(PV){ startPreview(); return; }
-  loadCache(); render();
+  $('loginPage').style.display='none';
+  if(PV){ $('appWrap').style.display='block'; startPreview(); return; }
+  // 確認是完整版之前不顯示任何庫存資料：先用手機上記的方案判斷，不是完整版就等雲端結果
+  var _shown=false;
+  function showApp(){ if(_shown) return; _shown=true; $('appWrap').style.display='block'; loadCache(); render(); }
+  var _isAdm=String(email).toLowerCase()===ADMIN_EMAIL;
+  if(_isAdm || isFullPlan(planFromCache(email))) showApp();
   function go(){ migrateOnce(function(){ listen(); render(); }); }
-  verifyAccess(function(){READONLY=false;go();},function(){READONLY=true;$('roBar').style.display='flex';go();});
+  verifyAccess(function(){READONLY=false;showApp();go();},function(){items=[];locs=null;showLock();});
 }
 (function(){
   var auth=null; try{ if(FB_READY&&firebase.auth) auth=firebase.auth(); }catch(e){}

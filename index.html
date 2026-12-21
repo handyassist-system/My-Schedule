@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-118";
+const BUILD_ID = "1009-120";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1299,7 +1299,7 @@ async function verifyCustomer(email){
         var esnap=await withTimeout(db.ref("trial_devices/cal/e_"+trialEmailKey(email)).once("value"), VERIFY_TIMEOUT_MS);
         used = !!esnap.val();
       }
-    }catch(e){}
+    }catch(e){ return { ok:false, retry:true, msg:"網路不穩，請稍後再按一次登入" }; }   // 查不到試用紀錄：不給試用，請客人重試
     if(used){
       var recF={ email:email, plan:"free", expiry:"", status:"active", deviceLimit:1, createdAt:now, lastSeen:now, devices:{} };
       try{ await db.ref("subscribers/"+key).set(recF); }catch(e){}
@@ -1308,6 +1308,7 @@ async function verifyCustomer(email){
     }
     var expTs=now+TRIAL_DAYS*86400000;
     var rec={ email:email, plan:"trial", expiry:_ymdTs(expTs), status:"active", deviceLimit:planDeviceLimit("trial"), createdAt:now, lastSeen:now, devices:{} };
+    rec.expiresAtMs = Date.parse(rec.expiry+"T23:59:59");      // 資料庫規則用它判斷庫存可不可用
     try{ await db.ref("subscribers/"+key).set(rec); }catch(e){}
     try{ await db.ref("trial_devices/cal/"+_devId()).set({ firstTrialAt:now }); }catch(e){}
     try{ await db.ref("trial_devices/cal/e_"+trialEmailKey(email)).set({ firstTrialAt:now }); }catch(e){}
@@ -1326,7 +1327,7 @@ async function verifyCustomer(email){
   var expired = expMs && now>expMs;
   var effPlan = expired ? "free" : (sub.plan||"free");   // 過期→陽春free；否則照方案
   savePlanCache(email, effPlan, subExpiry);
-  return { ok:true, plan:effPlan, expiry:subExpiry, expired:!!expired };
+  return { ok:true, plan:effPlan, expiry:subExpiry, expired:!!expired, wasPlan:(sub.plan||'') };
 }
 function showTrialWelcome(expiry){
   try{
@@ -1347,6 +1348,7 @@ function checkExpiryReminder(res, force){
   if(force){ try{ localStorage.removeItem("expiryNoticeShown"); }catch(e){} }
   expiryNotice.check({
     app:"cal", appName:"生活管家", plan:res.plan, expiry:res.expiry,
+    expired:!!res.expired, wasPlan:res.wasPlan||"", email:state.user||"",
     isAdmin:state.isAdmin, accent:"#3E9B8E",
     onUpgrade:function(){ openUpgradeSheet(""); }
   });
@@ -1440,7 +1442,7 @@ async function proceedLogin(email, manual){
   try{ res=await verifyCustomer(email); }catch(e){ res={ok:true,plan:planFromCache(email),offline:true}; }
   if(!res.ok){
     try{ localStorage.removeItem(AUTH_KEY); }catch(e){}
-    try{ if(auth) await auth.signOut(); }catch(e){} _authReadyPromise=null;
+    if(!res.retry){ try{ if(auth) await auth.signOut(); }catch(e){} _authReadyPromise=null; }   // 只是網路不穩時不登出，客人再按登入即可
     _showLoginPage(); loginMsg.textContent=res.msg||"無法登入，請聯繫客服";
     return true;
   }
@@ -1778,7 +1780,7 @@ function bindData(){
     if(!state.recordsBound){ uref("records").on("value", s=>{ state.records=s.val()||{}; renderAll(); }); state.recordsBound=true; }
     if(!state.peopleBound){ uref("people").on("value", s=>{ state.people=s.val()||{}; renderAll(); }); state.peopleBound=true; }
     if(!state.goalsBound){ uref("goals").on("value", s=>{ state.goals=s.val()||{}; renderGoals(); }); state.goalsBound=true; }
-    if(!state.stockBound){ uref("stock").on("value", s=>{ state.stock=s.val()||{}; renderStockBanner(); try{ renderShop(); updateShopBadge(); }catch(e){} }); uref("stockCfg").on("value", s=>{ state.stockCfg=s.val()||{}; renderStockBanner(); }); state.stockBound=true; }
+    if(!state.stockBound && canAdvanced()){ uref("stock").on("value", s=>{ state.stock=s.val()||{}; renderStockBanner(); try{ renderShop(); updateShopBadge(); }catch(e){} }, function(){}); uref("stockCfg").on("value", s=>{ state.stockCfg=s.val()||{}; renderStockBanner(); }, function(){}); state.stockBound=true; }      // 免費版不讀庫存
   });
 }
 function renderAll(){ processRecurrences(); renderStockBanner(); refreshOverviewFilterOptions(); renderCalendar(); renderDayEvents(); renderPocket(); renderOverview(); renderShop(); renderGoals(); if(typeof applyPlanLocks==="function") applyPlanLocks();   updateShopBadge();   updateAppBadge();                 // 同步桌面圖示紅點
@@ -1828,6 +1830,7 @@ function _attnLists(forNotify){      // forNotify：通知只帶「要馬上處�
 }
 function _attnNames(a){ const n=a.slice(0,3).map(function(x){ return x.name+(x.label?"（"+x.label+"）":""); }).join("、"); return n+(a.length>3?" 等 "+a.length+" 項":""); }
 function renderStockBanner(){
+  if(!canAdvanced()){ document.querySelectorAll(".stock-banner").forEach(function(el){ el.style.display="none"; el.innerHTML=""; }); return; }   // 免費版不顯示庫存提醒
   const L=_attnLists();
   const open=window.__attnOpen||"";
   let chips="", list="";
@@ -5023,10 +5026,10 @@ function appHandleBack(){
       if(snap.val()){
         // 已經有帳號（多半是試用中的人付錢了）→ 只升級方案與到期日，
         // 不動 devices / clientsCreated，他既有的資料與裝置都保留
-        await ref.update({ plan:'full', expiry:exp, status:'active', deviceLimit:devLimit('full') });
+        await ref.update({ plan:'full', expiry:exp, expiresAtMs:Date.parse(exp+'T23:59:59'), status:'active', deviceLimit:devLimit('full') });
         toast('已升級　'+app.name+'　完整版　至 '+slash(exp));
       } else {
-        var rec = { email:v, plan:'full', expiry:exp, status:'active',
+        var rec = { email:v, plan:'full', expiry:exp, expiresAtMs:Date.parse(exp+'T23:59:59'), status:'active',
                     deviceLimit:devLimit('full'), createdAt:now, lastSeen:now, devices:{} };
         if(app.id === 'crm') rec.clientsCreated = 0;   // CRM 的記錄有這個欄位，缺了會跟 App 自建的格式不一致
         await ref.set(rec);
@@ -5116,7 +5119,7 @@ function appHandleBack(){
   async function activateFull(path){
     try{
       var next = ymd(addMonths(Date.now(), 12));
-      await firebase.database().ref(path).update({ plan:'full', expiry:next, status:'active', deviceLimit:devLimit('full') });
+      await firebase.database().ref(path).update({ plan:'full', expiry:next, expiresAtMs:Date.parse(next+'T23:59:59'), status:'active', deviceLimit:devLimit('full') });
       toast('已開通完整版，到期 '+slash(next));
       closeSheet(); await load();
     }catch(e){ toast(fail('開通', e)); }
@@ -5132,7 +5135,7 @@ function appHandleBack(){
     var next=ymd(dt);
     confirmBox('把「'+email+'」的'+appName+'到期日改為 '+slash(next)+'？', async function(){
       try{
-        await firebase.database().ref(path).update({ expiry:next });
+        await firebase.database().ref(path).update({ expiry:next, expiresAtMs:Date.parse(next+'T23:59:59') });
         toast('到期日已改為 '+slash(next));
         closeSheet(); await load();
       }catch(e){ toast(fail('修改', e)); }
@@ -5145,7 +5148,7 @@ function appHandleBack(){
       var cur=snap.val(), now=Date.now();
       var base = cur ? Math.max(Date.parse(cur+'T23:59:59'), now) : now;
       var next = ymd(addMonths(base, months));
-      await firebase.database().ref(path).update({ expiry:next, status:'active' });
+      await firebase.database().ref(path).update({ expiry:next, expiresAtMs:Date.parse(next+'T23:59:59'), status:'active' });
       toast('已延長至 '+slash(next));
       closeSheet(); await load();
     }catch(e){ toast(fail('續約', e)); }
@@ -5239,7 +5242,7 @@ function appHandleBack(){
       '</div>'+
       '<label for="payAgree" style="display:flex;gap:9px;align-items:flex-start;margin-top:15px;font-size:12px;line-height:1.65;color:#39423C;cursor:pointer">'+
         '<input type="checkbox" id="payAgree" style="flex:none;width:18px;height:18px;margin-top:1px;accent-color:'+ac+'">'+
-        '<span>我了解本服務提供免費試用，並同意付款開通後不適用七日猶豫期、恕不退費。'+
+        '<span>我了解本服務為線上數位服務，付款開通後即可立即使用，不適用七日解除權，開通後恕不退款。'+
           '<a href="javascript:void(0)" id="payTerms" style="color:'+ac+';text-decoration:underline">付款與退款說明</a></span>'+
       '</label>'+
       '<button type="button" id="payGo" disabled style="width:100%;border:none;background:#C8CFD6;color:#fff;border-radius:12px;padding:15px;font-size:16px;font-weight:800;margin-top:12px;min-height:50px;font-family:inherit;cursor:not-allowed">前往付款</button>'+
@@ -5359,9 +5362,10 @@ function appHandleBack(){
       ol('使用者之電子郵件位址：用於身分辨識及寄送登入連結。',
          '使用者自行輸入之內容：用於提供本服務之各項功能。',
          '裝置識別碼：用於計算同一帳號之登入裝置數量。') +
-      p('本服務不蒐集通訊錄、位置資訊、照片或其他裝置資料，亦未使用任何廣告或行為追蹤工具。')) +
+      p('本服務不蒐集通訊錄、位置資訊、照片或其他裝置資料，亦未使用廣告或跨網站追蹤工具；僅使用維持登入狀態所必要之本機儲存。') +
+      p('使用者不提供電子郵件位址者，將無法登入使用本服務。')) +
     sec(2,'資料之儲存', ol(
-      C.local ? '帳號及訂閱資料儲存於 Google 雲端服務；使用者於本服務建立之料理、菜單、庫存及採購等內容，僅儲存於使用者之裝置本機，不上傳至本服務。' : '前條資料儲存於 Google 雲端服務。',
+      C.local ? '帳號及訂閱資料儲存於 Google 雲端服務（伺服器位於美國）；使用者於本服務建立之料理、菜單、庫存及採購等內容，僅儲存於使用者之裝置本機，不上傳至本服務。' : '前條資料儲存於 Google 雲端服務（伺服器位於美國）。',
       '各帳號之資料以使用者之電子郵件位址區隔，其他使用者無從讀取。')) +
     sec(3,'資料之存取與利用', ol(
       '本服務僅於使用者申告問題而有協助排除障礙之必要，或系統異常而有修復之必要時，存取使用者資料。',
@@ -5375,15 +5379,12 @@ function appHandleBack(){
       C.local ? '使用者得隨時請求刪除帳號，本服務應於三十日內刪除其帳號及訂閱資料；備份系統中之副本亦於同期間內一併移除。儲存於使用者裝置本機之內容，使用者得自行於該裝置清除。刪除後無法回復，請先自行匯出。' : '使用者得隨時請求刪除帳號，本服務應於三十日內刪除其全部資料；備份系統中之副本亦於同期間內一併移除。刪除後無法回復，請先自行匯出。')) +
     sec(6,'使用者之權利', p(
       '使用者就其個人資料，得行使查詢、閱覽、製給複製本、補充或更正、請求停止蒐集處理利用及請求刪除之權利。多數項目於本服務內即可自行完成，其餘得以電子郵件或官方 LINE 聯繫。')) +
-    sec(7,'Cookie 與本機儲存', p(
-      '本服務僅使用維持登入狀態所必要之本機儲存，未用於追蹤或廣告。')) +
-    sec(8,'聯絡方式', CONTACT);
+    sec(7,'聯絡方式', CONTACT);
 
   /* ---------- 付款與退款 ---------- */
   var PAY =
     sec(1,'費用',
-      '<table class="lg-t"><tbody><tr><td>'+C.name+'　完整版</td><td>'+C.priceTxt+'</td></tr></tbody></table>' +
-      p('其他產品之方案與費用，請參閱官方網站 handyassist-system.github.io。')) +
+      '<table class="lg-t"><tbody><tr><td>'+C.name+'　完整版</td><td>'+C.priceTxt+'</td></tr></tbody></table>') +
     sec(2,'免費試用', ol(
       C.noFree
         ? C.name+'提供'+C.trial+'日免費試用。試用期間得建立五位客戶（已建立之客戶即使刪除，名額不予退還），並使用客戶、合約、預約及收款功能；營運儀表板及客戶追蹤為完整版功能。'
@@ -5713,7 +5714,7 @@ previewMode.init({
 })();
 
 /* ==================== 到期提醒（四個 App 共用）====================
-   到期前 7／3／1 天與到期當天各提醒一次，同一天不重複。
+   到期前 7／3／1 天與到期當天各提醒一次，同一天不重複；到期後登入時再跳一次（同一個到期日只跳一次）。
    試用與完整版說法不同：試用強調「還沒買」，完整版強調「續約」。
    ==================================================================== */
 (function(){
@@ -5765,19 +5766,33 @@ previewMode.init({
     cfg = cfg || {};
     if(cfg.isAdmin) return false;
     var plan = cfg.plan || 'free';
-    if(plan !== 'trial' && plan !== 'full' && plan !== 'basic' && plan !== 'family') return false;
+    var expiredMode = false;
+    if(plan === 'free' && cfg.expired && cfg.expiry){      // 到期後：登入時只跳一次（同一個到期日不重複）
+      var wp = cfg.wasPlan || '';
+      if(wp !== 'trial' && wp !== 'full' && wp !== 'basic' && wp !== 'family') return false;
+      var ek = (cfg.email||'') + '|' + cfg.expiry;
+      try{ if(localStorage.getItem('expiredNoticeShown') === ek) return false; }catch(e){}
+      expiredMode = true;
+    } else if(plan !== 'trial' && plan !== 'full' && plan !== 'basic' && plan !== 'family') return false;
 
-    var d = daysLeft(cfg.expiry);
+    var d = expiredMode ? -1 : daysLeft(cfg.expiry);
     if(d === null) return false;
-    if(d > 7 || d < 0) return false;                 // 只在最後 7 天內提醒；已過期不在這裡處理
-    if(shownToday(cfg.app)) return false;
+    if(!expiredMode){
+      if([7,3,1,0].indexOf(d) < 0) return false;      // 只在 7、3、1 天前與當天提醒各一次
+      if(shownToday(cfg.app)) return false;
+    }
 
-    var isTrial = (plan === 'trial');
+    var isTrial = expiredMode ? (cfg.wasPlan === 'trial') : (plan === 'trial');
     var accent = cfg.accent || '#2B93B8';
     css(accent);
 
     var title, desc, btn;
-    if(d === 0){
+    if(expiredMode){
+      title = isTrial ? '試用已結束' : '完整版已到期';
+      desc  = isTrial
+        ? '已轉為免費版。<br><b>資料完整保留，升級後即可恢復。</b>'
+        : '已轉為免費版。<br><b>資料完整保留，續約後即可恢復。</b>';
+    } else if(d === 0){
       title = isTrial ? '試用今天到期' : '完整版今天到期';
       desc  = isTrial
         ? (cfg.noFree ? '明日起轉為唯讀。<br><b>資料完整保留，可查看與匯出。</b>' : '明日起轉為免費版，部分功能停用。<br><b>既有資料完整保留。</b>')
@@ -5789,6 +5804,7 @@ previewMode.init({
         : ('使用到 <b>' + cfg.expiry + '</b> 為止。<br>現在續約會從原到期日往後延長，剩下的天數不會被吃掉。');
     }
     btn = isTrial ? '看方案' : '我要續約';
+    if(expiredMode) btn = isTrial ? '看方案' : '我要續約';
 
     var w=document.getElementById('exWrap');
     if(!w){
@@ -5810,7 +5826,8 @@ previewMode.init({
     go.textContent = btn;
     go.onclick = function(){ close(); if(typeof cfg.onUpgrade === 'function') cfg.onUpgrade(); };
     w.classList.add('on');
-    markShown(cfg.app);
+    if(expiredMode){ try{ localStorage.setItem('expiredNoticeShown', (cfg.email||'') + '|' + cfg.expiry); }catch(e){} }
+    else markShown(cfg.app);
     return true;
   }
 

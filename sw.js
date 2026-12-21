@@ -1,4 +1,4 @@
-// build 1009-118（管理員登入時更新憑證）
+// build 1009-120（庫存鎖定、提醒規則、到期後提示）
 // 生活管家 Service Worker
 const CACHE_NAME = 'cal-cache-v7';
 const CORE = [
