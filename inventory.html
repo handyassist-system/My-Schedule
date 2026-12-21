@@ -178,7 +178,7 @@ main{max-width:560px;margin:0 auto;padding:6px 14px}
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script>
-var APP_VER="v1.0", BUILD_ID="1009-77";
+var APP_VER="v1.0", BUILD_ID="1009-79";
 var ADMIN_EMAIL="mp65p@hotmail.com";
 var CAL_URL='https://handyassist-system.github.io/My-Schedule/';
 var KIND={food:{n:'食材',i:'🥬'},med:{n:'藥品',i:'💊'},daily:{n:'生活用品',i:'🧴'},kitchen:{n:'廚房用品',i:'🍳'},appliance:{n:'家電',i:'🔌'},other:{n:'其他',i:'📦'}};
@@ -727,9 +727,16 @@ function enter(email){
   var auth=null; try{ if(FB_READY&&firebase.auth) auth=firebase.auth(); }catch(e){}
   function showLogin(){ $('loginPage').style.display='flex'; }
   if(PV){ enter('preview@preview.local'); return; }   // 預覽：不用登入、不驗證方案
-  if(!auth){ var last=null; try{last=localStorage.getItem('cal_auth');}catch(e){} if(last&&last.indexOf('@')>=0) enter(last); else showLogin(); return; }
+  if(!auth){ var last=null; try{last=localStorage.getItem('cal_auth');}catch(e){} if(last&&last.indexOf('@')>=0&&last.toLowerCase()!==ADMIN_EMAIL) enter(last); else showLogin(); return; }
+  // 帳號被換掉或登出時（例如在生活管家切換帳號），立刻藏起畫面並重新載入，避免短暫看到上一個帳號的資料
+  function watchSwitch(){
+    try{ auth.onAuthStateChanged(function(u){
+      var cur=String(userEmail||'').toLowerCase(), now=u&&u.email?String(u.email).toLowerCase():'';
+      if(now!==cur){ try{ $('appWrap').style.display='none'; }catch(e){} location.reload(); }
+    }); }catch(e){}
+  }
   var settled=false, unsub=auth.onAuthStateChanged(function(u){
-    if(u&&u.email){ if(!settled){settled=true;try{unsub();}catch(e){} enter(u.email);} }
+    if(u&&u.email){ if(!settled){settled=true;try{unsub();}catch(e){} enter(u.email); watchSwitch(); } }
     else if(!settled){ setTimeout(function(){ if(!settled){settled=true;try{unsub();}catch(e){} showLogin(); } },800); }
   });
 })();
