@@ -1,4 +1,4 @@
-// build 1009-112（升級頁功能名稱文字修正）
+// build 1009-113（登入中顯示載入畫面，不閃登入頁）
 // 生活管家 Service Worker
 const CACHE_NAME = 'cal-cache-v7';
 const CORE = [

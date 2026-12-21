@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-112";
+const BUILD_ID = "1009-113";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1394,7 +1394,7 @@ function waitAuthReady(){
   });
   return _authReadyPromise;
 }
-function _showLoginPage(){ var l=$("login"); if(l){ l.classList.remove("hidden"); l.style.display="flex"; } }
+function _showLoginPage(){ try{ if(window.appLoading) appLoading.hide(); }catch(e){} var l=$("login"); if(l){ l.classList.remove("hidden"); l.style.display="flex"; } }
 
 // 通過 Firebase 驗證後的共同流程：管理員直接進；客戶走方案驗證＋裝置管制
 // 切回 app 時重新確認方案：客戶付款、後台開通後，不用手動關掉重開
@@ -4570,11 +4570,26 @@ function openConfirm(title, messageHtml, onConfirm, confirmLabel){
    ============================================================ */
 // ===== 啟動 =====
 function _startAppFlow(){
-  function _fallback(){ var l=document.getElementById("login"); if(l) l.style.display="flex"; }
+  function _fallback(){ try{ if(window.appLoading) appLoading.hide(); }catch(e){} var l=document.getElementById("login"); if(l) l.style.display="flex"; }
+  // 點驗證信連結、或手機裡有上次登入：登入要花幾秒，這段時間顯示「登入中…」，不要閃出登入頁
+  var _link=false, _saved=false;
+  try{ _link = !!(auth && auth.isSignInWithEmailLink(window.location.href)); }catch(e){}
+  try{ _saved = !!localStorage.getItem(AUTH_KEY); }catch(e){}
+  if(_link || _saved){
+    window._loginBusy = true;
+    var _tries=0;   // 載入指示在後面的程式區塊才定義，等它準備好再顯示
+    (function _showBusy(){
+      if(!window._loginBusy) return;
+      if(window.appLoading){ try{ appLoading.show("登入中…", "#3E9B8E"); }catch(e){} return; }
+      if(++_tries<100) setTimeout(_showBusy, 20);
+    })();
+  }
+  function _end(){ window._loginBusy = false; }
+  function _auto(){ return autoLogin().then(function(ok){ _end(); if(!ok) _fallback(); }).catch(function(){ _end(); _fallback(); }); }
   completeEmailLinkSignIn().then(function(done){
-    if(done) return;
-    autoLogin().then(function(ok){ if(!ok) _fallback(); }).catch(_fallback);
-  }).catch(function(){ autoLogin().then(function(ok){ if(!ok) _fallback(); }).catch(_fallback); });
+    if(done){ _end(); return; }
+    return _auto();
+  }).catch(function(){ _auto(); });
 }
 _startAppFlow();
 
@@ -4724,8 +4739,9 @@ function appHandleBack(){
 <script>
 // 防白屏保險：若 3 秒後登入頁和 App 都沒顯示，強制顯示登入頁
 (function(){
-  setTimeout(function(){
+  function _guard(){
     try{
+      if(window._loginBusy && !_guard.late){ _guard.late=true; setTimeout(_guard, 17000); return; }   // 登入進行中（顯示「登入中…」）多等一下，最多 20 秒
       var lg=document.getElementById("login");
       var app=document.getElementById("app");
       var lgVisible = lg && getComputedStyle(lg).display!=="none";
@@ -4735,9 +4751,11 @@ function appHandleBack(){
         lg.classList.remove("hidden");
         var m=document.getElementById("loginMsg");
         if(m) m.textContent="（連線較慢，已顯示登入畫面）";
+        try{ if(window.appLoading) appLoading.hide(); }catch(e){}
       }
     }catch(e){}
-  }, 3000);
+  }
+  setTimeout(_guard, 3000);
 })();
 /* ==================== 訂閱管理（跨 App 共用模組）====================
    四個 App 共用同一份程式碼，只有 SUBS_APPS 這張表要一致。
