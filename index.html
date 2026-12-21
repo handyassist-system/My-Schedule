@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-116";
+const BUILD_ID = "1009-117";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -2174,7 +2174,7 @@ function openCalManager(){
     + '<button type="button" class="set-row danger" id="logoutFromSettings">'
     + '<span class="ic">🚪</span><span class="tx">登出</span></button></div>'
     + '<div class="set-foot">生活管家 ' + APP_VER + (state.isAdmin ? " · "+BUILD_ID : "") + '</div>'
-    + (state.isAdmin ? '<div class="set-foot">Email 已驗證：'+((function(){try{var u=firebase.auth().currentUser;return u?(u.emailVerified?"是":"否"):"未登入";}catch(e){return "無法讀取";}})())+'</div>' : '');
+    + (state.isAdmin ? '<div class="set-foot">Email 已驗證：'+((function(){try{var u=firebase.auth().currentUser;return u?(u.emailVerified?"是":'否 <button type="button" id="admSendVerify" style="margin-left:6px;padding:2px 8px">寄驗證信</button>'):"未登入";}catch(e){return "無法讀取";}})())+'</div>' : '');
 
   openSettingsPage(html);
   var _cfs=$("calFromSettings");
@@ -2205,6 +2205,13 @@ function openCalManager(){
     });
   });
   if($("goAdminFromCal")) $("goAdminFromCal").addEventListener("click", function(){ openAdminPanel(); });
+  if($("admSendVerify")) $("admSendVerify").addEventListener("click", function(){
+    var b=this, u=null; try{ u=firebase.auth().currentUser; }catch(e){}
+    if(!u){ toast("請先登入"); return; }
+    b.disabled=true;
+    u.sendEmailVerification().then(function(){ toast("已寄出，請到信箱點連結"); })
+      .catch(function(e){ b.disabled=false; toast("寄送失敗，請稍後再試"); });
+  });
   if($("logoutFromSettings")) $("logoutFromSettings").addEventListener("click", function(){ closeSettingsPage(); doLogout(); });
   if($("backupExport")) $("backupExport").addEventListener("click", exportBackup);
   if($("backupImport")) $("backupImport").addEventListener("change", function(){ if(this.files&&this.files[0]) importBackup(this.files[0]); this.value=""; });

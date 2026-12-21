@@ -1,4 +1,4 @@
-// build 1009-116（管理員設定頁顯示 Email 已驗證）
+// build 1009-117（管理員可寄 Email 驗證信）
 // 生活管家 Service Worker
 const CACHE_NAME = 'cal-cache-v7';
 const CORE = [
