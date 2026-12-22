@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-122";
+const BUILD_ID = "1009-123";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1549,8 +1549,7 @@ async function quizStatsExport(){
   var G={f:"女",m:"男",x:"未填"}, A={"30s":"30多歲","40s":"40多歲","50p":"50歲以上",x:"未填"}, M={single:"單身",partner:"有伴侶",x:"未填"};
   function q(v){ v=String(v==null?"":v); return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
   function tw(ms){ return ms ? new Date(ms+8*3600000).toISOString().replace("T"," ").slice(0,19) : ""; }
-  function pct(n,t){ return t? (Math.round(n*1000/t)/10)+"%" : ""; }
-  var out=[];
+    var out=[];
   out.push(["時間（台灣）","結果","性別","年齡","婚姻"].concat(QUIZ_ITEMS).map(q).join(","));
   rows.forEach(function(r){
     var it=String(r.i||""), cells=[tw(r.ts), r.t||"", G[r.g]||r.g||"", A[r.a]||r.a||"", M[r.m]||r.m||""];
@@ -1558,18 +1557,6 @@ async function quizStatsExport(){
     out.push(cells.map(q).join(","));
   });
   var n=rows.length;
-  function dist(title, key, map){
-    var c={}; rows.forEach(function(r){ var v=map? (map[r[key]]||r[key]||"未填") : (r[key]||"未填"); c[v]=(c[v]||0)+1; });
-    out.push(""); out.push([title,"人數","比例"].map(q).join(","));
-    Object.keys(c).sort(function(x,y){ return c[y]-c[x]; }).forEach(function(k){ out.push([k,c[k],pct(c[k],n)].map(q).join(",")); });
-  }
-  out.push(""); out.push(["統計","總份數",n].map(q).join(","));
-  dist("結果","t",null); dist("性別","g",G); dist("年齡","a",A); dist("婚姻","m",M);
-  out.push(""); out.push(["項目","勾選人數","勾選率"].map(q).join(","));
-  QUIZ_ITEMS.forEach(function(name,k){
-    var c=0; rows.forEach(function(r){ if(String(r.i||"").charAt(k)==="1") c++; });
-    out.push([name,c,pct(c,n)].map(q).join(","));
-  });
   var d=new Date(Date.now()+8*3600000).toISOString().slice(0,10).replace(/-/g,"");
   var blob=new Blob(["\uFEFF"+out.join("\r\n")], {type:"text/csv;charset=utf-8"});
   var url=URL.createObjectURL(blob), a=document.createElement("a");
