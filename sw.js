@@ -1,4 +1,4 @@
-// build 1009-120（庫存鎖定、提醒規則、到期後提示）
+// build 1009-122（升級頁接藍新付款＋管理員匯出測驗統計）
 // 生活管家 Service Worker
 const CACHE_NAME = 'cal-cache-v7';
 const CORE = [

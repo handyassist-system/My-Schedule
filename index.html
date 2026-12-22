@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-120";
+const BUILD_ID = "1009-122";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1455,6 +1455,7 @@ async function proceedLogin(email, manual){
     if(res.newTrial){ showTrialWelcome(res.expiry); } else { checkExpiryReminder(res, !!manual); }
   }
   enterApp();
+  try{ if(window.payReturnCheck) window.payReturnCheck(); }catch(e){}
   return true;
 }
 
@@ -1531,6 +1532,51 @@ async function adminLogin(){
   var b=$("adminLoginBtn"); if(b) b.addEventListener("click", adminLogin);
   var pwi=$("adminPwInput"); if(pwi) pwi.addEventListener("keydown", function(e){ if(e.key==="Enter") adminLogin(); });
 })();
+
+/* 管理員：匯出宮廷測驗統計（CSV，Excel／Google 試算表可直接開）。只有已驗證的管理員讀得到 quiz_stats。 */
+var QUIZ_ITEMS=['繳納帳單','安排行程','打掃整理','採購用品','學習進修','接送小孩','運動健身','理財投資'];
+async function quizStatsExport(){
+  var u=null; try{ u=auth&&auth.currentUser; }catch(e){}
+  if(!state.isAdmin || !u || String(u.email||"").toLowerCase()!==ADMIN_EMAIL || u.emailVerified!==true){ toast("無管理員權限"); return; }
+  toast("匯出中…", 4000);
+  var snap;
+  try{ snap = await firebase.database().ref("quiz_stats").once("value"); }
+  catch(e){ toast("讀取失敗，請確認網路後再試", 3000); return; }
+  var all = snap.val() || {};
+  var rows = Object.keys(all).map(function(k){ return all[k]; }).filter(function(r){ return r && typeof r==="object"; })
+    .sort(function(x,y){ return (x.ts||0)-(y.ts||0); });
+  if(!rows.length){ toast("目前還沒有測驗資料", 3000); return; }
+  var G={f:"女",m:"男",x:"未填"}, A={"30s":"30多歲","40s":"40多歲","50p":"50歲以上",x:"未填"}, M={single:"單身",partner:"有伴侶",x:"未填"};
+  function q(v){ v=String(v==null?"":v); return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+  function tw(ms){ return ms ? new Date(ms+8*3600000).toISOString().replace("T"," ").slice(0,19) : ""; }
+  function pct(n,t){ return t? (Math.round(n*1000/t)/10)+"%" : ""; }
+  var out=[];
+  out.push(["時間（台灣）","結果","性別","年齡","婚姻"].concat(QUIZ_ITEMS).map(q).join(","));
+  rows.forEach(function(r){
+    var it=String(r.i||""), cells=[tw(r.ts), r.t||"", G[r.g]||r.g||"", A[r.a]||r.a||"", M[r.m]||r.m||""];
+    QUIZ_ITEMS.forEach(function(_,k){ cells.push(it.charAt(k)==="1" ? 1 : 0); });
+    out.push(cells.map(q).join(","));
+  });
+  var n=rows.length;
+  function dist(title, key, map){
+    var c={}; rows.forEach(function(r){ var v=map? (map[r[key]]||r[key]||"未填") : (r[key]||"未填"); c[v]=(c[v]||0)+1; });
+    out.push(""); out.push([title,"人數","比例"].map(q).join(","));
+    Object.keys(c).sort(function(x,y){ return c[y]-c[x]; }).forEach(function(k){ out.push([k,c[k],pct(c[k],n)].map(q).join(",")); });
+  }
+  out.push(""); out.push(["統計","總份數",n].map(q).join(","));
+  dist("結果","t",null); dist("性別","g",G); dist("年齡","a",A); dist("婚姻","m",M);
+  out.push(""); out.push(["項目","勾選人數","勾選率"].map(q).join(","));
+  QUIZ_ITEMS.forEach(function(name,k){
+    var c=0; rows.forEach(function(r){ if(String(r.i||"").charAt(k)==="1") c++; });
+    out.push([name,c,pct(c,n)].map(q).join(","));
+  });
+  var d=new Date(Date.now()+8*3600000).toISOString().slice(0,10).replace(/-/g,"");
+  var blob=new Blob(["\uFEFF"+out.join("\r\n")], {type:"text/csv;charset=utf-8"});
+  var url=URL.createObjectURL(blob), a=document.createElement("a");
+  a.href=url; a.download="宮廷測驗統計_"+d+".csv"; document.body.appendChild(a); a.click();
+  setTimeout(function(){ try{ document.body.removeChild(a); URL.revokeObjectURL(url); }catch(e){} }, 1500);
+  toast("已匯出 "+n+" 筆", 3000);
+}
 function openAdminPanel(){
   if(!state.isAdmin){ try{ toast("無管理員權限"); }catch(e){} return; }   // 守衛：非管理員一律擋下
   subsAdmin.open();   // 統一的跨 App 訂閱管理
@@ -2172,6 +2218,7 @@ function openCalManager(){
     html+='<div class="set-list">'
       + row('goAdminFromCal','🔑','訂閱管理')
       + row('pvFromCal','🧪','預覽使用者畫面')
+      + row('quizExportBtn','📊','匯出測驗統計（Excel）')
       + '</div>';
   }
 
@@ -2210,6 +2257,7 @@ function openCalManager(){
     });
   });
   if($("goAdminFromCal")) $("goAdminFromCal").addEventListener("click", function(){ openAdminPanel(); });
+  if($("quizExportBtn")) $("quizExportBtn").addEventListener("click", function(){ quizStatsExport(); });
   if($("admSendVerify")) $("admSendVerify").addEventListener("click", function(){
     var b=this, u=null; try{ u=firebase.auth().currentUser; }catch(e){}
     if(!u){ toast("請先登入"); return; }
@@ -5196,96 +5244,183 @@ function appHandleBack(){
   };
 })();
 
-/* ==================== 付款說明卡（四個 App 共用）====================
-   藍新「快速收款連結」拿到後，把該 App 的 url 填進 PAY_LINKS 即可，
-   其餘都不用動。留空時會顯示「請聯繫客服」。
+/* ==================== 付款卡（生活管家）====================
+   客人按「前往付款」→ 後端建立訂單（金額由後端決定）→ 跳到藍新刷卡 →
+   付款成功後藍新通知後端，後端自動開通；客人回到 App 會看到「已開通」。
    ==================================================================== */
 (function(){
-  var PAY_LINKS = {
-    cal:  '',   // 行事曆   $990／年
-    cook: '',   // 食在料理 $990／年
-    trv:  '',   // 旅遊計畫 $990／年
-    crm:  ''    // 客戶管理 $6,000／年（早鳥）
-  };
-  var LINE_URL = 'https://lin.ee/DwhMLJm';
+  var FN_BASE = 'https://us-central1-my-project-c89db.cloudfunctions.net/';
+  var GATEWAYS = ['https://ccore.newebpay.com/', 'https://core.newebpay.com/'];
+  var AGREE_TEXT = '我已了解：本服務提供 21 天全功能免費試用，請確認符合需求後再付款。付款並開通完整版後，恕不提供退款。';
+  var info = null;   // { available, amount, tier } 由後端回傳
 
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
-  function tip(msg){
+  function tip(msg, ms){
     var t=document.getElementById('payTip');
     if(!t){ t=document.createElement('div'); t.id='payTip';
-      t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:rgba(32,38,44,.94);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;z-index:10050;opacity:0;transition:opacity .2s;pointer-events:none;';
+      t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:rgba(32,38,44,.94);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;z-index:10050;opacity:0;transition:opacity .2s;max-width:88vw;text-align:center;line-height:1.5;pointer-events:none';
       document.body.appendChild(t); }
     t.textContent=msg; t.style.opacity='1';
-    clearTimeout(t._tm); t._tm=setTimeout(function(){ t.style.opacity='0'; },1800);
+    clearTimeout(t._tm); t._tm=setTimeout(function(){ t.style.opacity='0'; }, ms||2200);
   }
 
-  /* opts: { app:'crm', email:'...', price:6000, per:500, accent:'#4A7A9B', note:'早鳥價' } */
+  // 呼叫後端（Firebase callable 的 HTTP 格式）
+  async function callFn(name, data){
+    var u = null; try{ u = auth && auth.currentUser; }catch(e){}
+    if(!u) throw { code:'unauthenticated', message:'請先登入' };
+    var tok = await u.getIdToken();
+    var ctl = ('AbortController' in window) ? new AbortController() : null;
+    var tm = ctl ? setTimeout(function(){ ctl.abort(); }, 20000) : null;
+    var r;
+    try{
+      r = await fetch(FN_BASE+name, { method:'POST', signal: ctl?ctl.signal:undefined,
+        headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+tok },
+        body: JSON.stringify({ data: data||{} }) });
+    }catch(e){ throw { code:'network', message:'網路不穩，請稍後再試' }; }
+    finally{ if(tm) clearTimeout(tm); }
+    var j = null; try{ j = await r.json(); }catch(e){}
+    if(j && j.error) throw { code:(j.error.details&&j.error.details.code)||j.error.status||'error', message:j.error.message||'付款暫時無法使用，請稍後再試' };
+    if(!r.ok || !j || j.result==null) throw { code:'error', message:'付款暫時無法使用，請稍後再試' };
+    return j.result;
+  }
+  window.payCall = callFn;
+
+  function canPayNow(){
+    if(window._pvOn) return '預覽中無法付款';
+    if(typeof state!=='undefined' && state.isAdmin) return '管理員帳號不需付款';
+    if(!(typeof state!=='undefined' && state.user)) return '請先登入';
+    return '';
+  }
+
+  /* opts: { accent } */
   window.payCardHtml = function(opts){
     var o=opts||{}, ac=o.accent||'#E8735C';
-    var mail=o.email||'';
-    var per = o.per ? '<div style="color:#6B7280;font-size:13px;margin-top:4px">平均每月約 $'+o.per+'</div>' : '';
-    var badge = o.note ? '<span style="background:'+ac+';color:#fff;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;margin-left:8px;vertical-align:middle">'+esc(o.note)+'</span>' : '';
-    return '<div id="payCard" data-app="'+esc(o.app||'')+'" data-ac="'+ac+'" style="border:2px solid '+ac+';border-radius:16px;padding:18px;margin-top:18px;background:#fff">'+
-      '<div style="font-size:15px;font-weight:800;color:#2E2E33">完整版'+badge+'</div>'+
+    return '<div id="payCard" data-ac="'+ac+'" style="border:2px solid '+ac+';border-radius:16px;padding:18px;margin-top:18px;background:#fff">'+
+      '<div style="font-size:15px;font-weight:800;color:#2E2E33">完整版（一年）<span id="payBadge"></span></div>'+
       '<div style="display:flex;align-items:baseline;gap:8px;margin-top:8px">'+
-        '<span style="font-size:34px;font-weight:900;color:'+ac+';letter-spacing:-.5px">$'+Number(o.price||0).toLocaleString()+'</span>'+
-        '<span style="color:#8A8A93;font-size:14px">/年</span></div>'+ per +
-      '<div style="background:#F6F7F9;border-radius:12px;padding:13px;margin-top:15px">'+
-        '<div style="font-size:12px;color:#7b8794;margin-bottom:6px">帳號資訊</div>'+
-        '<div style="display:flex;align-items:center;gap:8px">'+
-          '<div id="payMail" style="flex:1;font-size:14px;font-weight:700;color:#2E2E33;word-break:break-all">'+esc(mail||'（請先登入）')+'</div>'+
-          (mail?'<button type="button" id="payCopy" style="flex:none;border:1px solid #dfe3e8;background:#fff;color:#5a6a78;border-radius:8px;padding:7px 12px;font-size:12px;font-family:inherit;min-height:36px">複製</button>':'')+
-        '</div>'+
-        '<div style="font-size:12px;color:#B45309;line-height:1.65;margin-top:10px">⚠️ 付款時請於「電子郵件」欄填寫上方信箱，以利帳號開通。</div>'+
-      '</div>'+
+        '<span id="payPrice" style="font-size:34px;font-weight:900;color:'+ac+';letter-spacing:-.5px">…</span>'+
+        '<span style="color:#8A8A93;font-size:14px">/年</span></div>'+
+      '<div style="color:#6B7280;font-size:13px;margin-top:6px">含庫存管理</div>'+
       '<label for="payAgree" style="display:flex;gap:9px;align-items:flex-start;margin-top:15px;font-size:12px;line-height:1.65;color:#39423C;cursor:pointer">'+
         '<input type="checkbox" id="payAgree" style="flex:none;width:18px;height:18px;margin-top:1px;accent-color:'+ac+'">'+
-        '<span>我了解本服務為線上數位服務，付款開通後即可立即使用，不適用七日解除權，開通後恕不退款。'+
-          '<a href="javascript:void(0)" id="payTerms" style="color:'+ac+';text-decoration:underline">付款與退款說明</a></span>'+
+        '<span>'+esc(AGREE_TEXT)+'</span>'+
       '</label>'+
+      '<div style="margin-top:6px;font-size:12px"><a href="javascript:void(0)" id="payTerms" style="color:'+ac+';text-decoration:underline">付款與退款說明</a></div>'+
       '<button type="button" id="payGo" disabled style="width:100%;border:none;background:#C8CFD6;color:#fff;border-radius:12px;padding:15px;font-size:16px;font-weight:800;margin-top:12px;min-height:50px;font-family:inherit;cursor:not-allowed">前往付款</button>'+
-      '<div style="text-align:center;color:#8A8A93;font-size:12px;margin-top:10px;line-height:1.7">付款後 1 個工作天內完成開通<br>有問題可隨時聯繫客服</div>'+
+      '<div id="payMsg" style="text-align:center;color:#8A8A93;font-size:12px;margin-top:10px;line-height:1.7">付款成功後自動開通</div>'+
     '</div>';
   };
+
+  function refreshBtn(){
+    var chk=document.getElementById('payAgree'), go=document.getElementById('payGo'), card=document.getElementById('payCard');
+    if(!go||!card) return;
+    var ac = card.getAttribute('data-ac') || '#14564A';
+    var ok = !!(info && info.available) && !!(chk && chk.checked) && !go._busy;
+    go.disabled = !ok;
+    go.style.background = ok ? ac : '#C8CFD6';
+    go.style.cursor = ok ? 'pointer' : 'not-allowed';
+  }
 
   // 插入 payCardHtml 之後呼叫，綁定按鈕
   window.payCardBind = function(){
     var card=document.getElementById('payCard'); if(!card) return;
-    var app=card.getAttribute('data-app');
-    var mail=(document.getElementById('payMail')||{}).textContent||'';
-    var cp=document.getElementById('payCopy');
-    if(cp) cp.onclick=function(){
-      var done=function(){ tip('已複製　'+mail); };
-      if(navigator.clipboard && navigator.clipboard.writeText){
-        navigator.clipboard.writeText(mail).then(done, fallback);
-      } else fallback();
-      function fallback(){
-        var ta=document.createElement('textarea'); ta.value=mail;
-        ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta);
-        ta.select(); try{ document.execCommand('copy'); done(); }catch(e){ tip('複製失敗，請手動選取'); }
-        document.body.removeChild(ta);
+    var chk=document.getElementById('payAgree'), go=document.getElementById('payGo');
+    var tl=document.getElementById('payTerms');
+    var priceEl=document.getElementById('payPrice'), badge=document.getElementById('payBadge'), msg=document.getElementById('payMsg');
+    var ac = card.getAttribute('data-ac') || '#14564A';
+    if(tl) tl.onclick=function(){ if(window.legalDocs) legalDocs.open('pay'); };
+    if(chk) chk.onchange=refreshBtn;
+    info = null; refreshBtn();
+
+    var blocked = canPayNow();
+    if(blocked){ priceEl.textContent='—'; msg.textContent=blocked; return; }
+    callFn('getPaymentInfo', {}).then(function(r){
+      info = r || {};
+      if(!document.getElementById('payCard')) return;
+      if(info.available){
+        priceEl.textContent = '$'+Number(info.amount).toLocaleString();
+        if(info.tier==='early') badge.innerHTML = '<span style="background:'+ac+';color:#fff;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;margin-left:8px;vertical-align:middle">早鳥價</span>';
+        msg.textContent = '付款成功後自動開通';
+      }else{
+        priceEl.textContent = '—'; msg.textContent = '付款尚未開放，請聯繫客服';
+      }
+      refreshBtn();
+    }).catch(function(e){
+      if(!document.getElementById('payCard')) return;
+      priceEl.textContent = '—';
+      msg.textContent = (e && e.code==='network') ? '網路不穩，請稍後再試' : '付款暫時無法使用，請聯繫客服';
+    });
+
+    if(go) go.onclick=async function(){
+      if(go.disabled || go._busy) return;
+      var b2 = canPayNow(); if(b2){ tip(b2); return; }
+      go._busy = true; go.textContent = '前往付款中…'; refreshBtn();
+      try{
+        var o = await callFn('createOrder', {});
+        var ok = o && typeof o.action==='string' && o.fields && GATEWAYS.some(function(g){ return o.action.indexOf(g)===0; });
+        if(!ok) throw { code:'error', message:'付款暫時無法使用，請稍後再試' };
+        var f=document.createElement('form'); f.method='POST'; f.action=o.action; f.style.display='none';
+        Object.keys(o.fields).forEach(function(k){
+          var i=document.createElement('input'); i.type='hidden'; i.name=k; i.value=String(o.fields[k]); f.appendChild(i);
+        });
+        document.body.appendChild(f);
+        f.submit();   // 離開 App，到藍新頁面刷卡
+      }catch(e){
+        go._busy=false; go.textContent='前往付款'; refreshBtn();
+        tip((e && e.message) || '付款暫時無法使用，請稍後再試', 3000);
       }
     };
-    var chk=document.getElementById('payAgree');
-    var go=document.getElementById('payGo');
-    var tl=document.getElementById('payTerms');
-    if(tl) tl.onclick=function(){ if(window.legalDocs) legalDocs.open('pay'); };
-    // 沒勾選就不能付款 —— 這個勾選是「事先同意放棄猶豫期」的證明，不是裝飾
-    var accent = card.getAttribute('data-ac') || '#14564A';
-    if(chk && go) chk.onchange=function(){
-      go.disabled = !chk.checked;
-      go.style.background = chk.checked ? accent : '#C8CFD6';
-      go.style.cursor = chk.checked ? 'pointer' : 'not-allowed';
-    };
-    if(go) go.onclick=function(){
-      if(go.disabled) return;
-      var url=PAY_LINKS[app];
-      if(url){ window.open(url,'_blank','noopener'); return; }
-      tip('付款連結準備中，將轉至客服');
-      setTimeout(function(){ window.open(LINE_URL,'_blank','noopener'); }, 700);
-    };
+  };
+
+  /* ===== 付款後回到 App：確認開通結果 ===== */
+  var _payParam = null;
+  try{
+    var sp = new URLSearchParams(location.search);
+    if(sp.has('pay')){
+      _payParam = sp.get('pay') || '';
+      sp.delete('pay');
+      var q = sp.toString();
+      history.replaceState(null, '', location.pathname + (q?('?'+q):'') + location.hash);
+    }
+  }catch(e){}
+
+  function banner(text){
+    var b=document.getElementById('payBanner');
+    if(!b){ b=document.createElement('div'); b.id='payBanner';
+      b.style.cssText='position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));background:#1F2724;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;line-height:1.5;z-index:10060;text-align:center';
+      document.body.appendChild(b); }
+    b.textContent=text;
+  }
+  function bannerOff(){ var b=document.getElementById('payBanner'); if(b) b.remove(); }
+
+  // 登入進入 App 後呼叫一次
+  window.payReturnCheck = function(){
+    var p = _payParam; _payParam = null;
+    if(p===null) return;
+    if(p==='back'){ tip('已取消付款'); return; }
+    if(p==='unknown' || !p){ tip('無法確認付款結果，若已扣款請聯繫客服', 5000); return; }
+    var tries = 0;
+    banner('付款確認中，請稍候…');
+    (async function loop(){
+      tries++;
+      var r=null;
+      try{ r = await callFn('getOrderStatus', { orderNo:p }); }catch(e){}
+      if(r && r.status==='activated'){
+        banner('已開通完整版'+(r.expiry?('，使用至 '+String(r.expiry).replace(/-/g,'/')):'')+'，重新載入中…');
+        setTimeout(function(){ location.reload(); }, 1500);
+        return;
+      }
+      if(r && (r.status==='failed' || r.status==='canceled' || r.status==='expired' || r.status==='revoked')){
+        bannerOff(); tip(r.label || '付款未完成', 4000); return;
+      }
+      if(r && (r.status==='amount_mismatch' || r.status==='activation_failed')){
+        bannerOff(); tip(r.label, 6000); return;
+      }
+      if(tries >= 24){ banner('付款處理中，稍後會自動開通；久未開通請聯繫客服'); setTimeout(bannerOff, 8000); return; }
+      setTimeout(loop, 2500);
+    })();
   };
 })();
 
