@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-125";
+const BUILD_ID = "1009-126";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -4601,7 +4601,7 @@ function wireDatePh(root){          // 手機的空白日期欄看不出是什�
     const sp=document.createElement("span"); sp.textContent="選擇日期";
     sp.style.cssText="position:absolute;pointer-events:none;color:var(--faint,#999);font-size:15px;white-space:nowrap;transform:translateY(-50%)";
     par.appendChild(sp);
-    const place=function(){ sp.style.left=(inp.offsetLeft+14)+"px"; sp.style.top=(inp.offsetTop+inp.offsetHeight/2)+"px"; sp.style.display=inp.value?"none":""; };
+    const place=function(){ sp.style.left=(inp.offsetLeft+14)+"px"; sp.style.top=(inp.offsetTop+inp.offsetHeight/2)+"px"; sp.style.display=inp.value?"none":""; inp.style.color=inp.value?"":"transparent"; };
     ["input","change"].forEach(function(e){ inp.addEventListener(e,place); });
     try{      // 程式自動帶入日期（開始日→結束日同一天等）不會觸發 input 事件，所以連 value 被設定也一起盯著
       const vd=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
