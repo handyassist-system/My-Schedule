@@ -1,4 +1,4 @@
-// build 1009-125（待購：庫存待買同名不重複新增；買到了更新庫存數量）
+// build 1009-125（庫存 82：單位下拉、日期欄文字不重疊）
 // 生活管家 Service Worker
 const CACHE_NAME = 'cal-cache-v7';
 const CORE = [

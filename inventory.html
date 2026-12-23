@@ -56,8 +56,7 @@ main{max-width:560px;margin:0 auto;padding:6px 14px}
 .tile .tq{flex:0 0 auto;font-size:15px;color:var(--ink2)}
 .qadj{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;margin-left:auto}
 .qadj .qb{width:30px;height:30px;line-height:28px;text-align:center;border-radius:50%;border:1px solid var(--line,#ddd);background:var(--surface2);color:var(--ink2);font-size:18px;font-weight:700}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chips span{padding:5px 12px;border:1px solid var(--border);border-radius:999px;font-size:13px;color:var(--ink2);background:#fff}
-.minrow{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink)}.minrow input{width:20px;height:20px;flex:0 0 auto}
+.field label.minrow{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);margin-bottom:0;font-weight:500}.field label.minrow input{width:22px;height:22px;padding:0;flex:0 0 auto;margin:0}
 .note2{font-size:12.5px;color:var(--ink2);margin-top:4px}
 .tile .cname{font-size:18px;line-height:1.3;white-space:normal;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .tile .tr2{display:flex;align-items:center;gap:4px;min-height:22px}
@@ -198,7 +197,7 @@ main{max-width:560px;margin:0 auto;padding:6px 14px}
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script>
-var APP_VER="v1.0", BUILD_ID="1009-81";
+var APP_VER="v1.0", BUILD_ID="1009-82";
 var ADMIN_EMAIL="mp65p@hotmail.com";
 var CAL_URL='https://handyassist-system.github.io/My-Schedule/';
 var KIND={food:{n:'食材',i:'🥬'},med:{n:'藥品',i:'💊'},daily:{n:'生活用品',i:'🧴'},kitchen:{n:'廚房用品',i:'🍳'},appliance:{n:'家電',i:'🔌'},other:{n:'其他',i:'📦'}};
@@ -537,6 +536,11 @@ function locOptions(sel,kind){
   var L=getLocs(kind).slice(); if(sel&&L.indexOf(sel)<0) L.push(sel);
   return '<option value="">（不指定）</option>'+L.map(function(l){return '<option'+(l===sel?' selected':'')+' value="'+esc(l)+'">'+esc(l)+'</option>';}).join('')+'<option value="__new__">＋ 新增位置…</option>';
 }
+var UNITS=['包','瓶','盒','個','罐','袋','顆','條','片','公斤','公克','公升','毫升'];
+function unitOptions(sel){
+  var L=UNITS.slice(); if(sel&&L.indexOf(sel)<0) L.push(sel);
+  return '<option value="">（不填）</option>'+L.map(function(u){return '<option'+(u===sel?' selected':'')+' value="'+esc(u)+'">'+esc(u)+'</option>';}).join('');
+}
 function kindFields(kind,it){
   it=it||{};
   if(kind==='appliance'){
@@ -604,8 +608,7 @@ function openForm(it,keep){
     +Object.keys(KIND).map(function(k){return '<button type="button" data-k="'+k+'" class="'+(sheetKind===k?'on':'')+'">'+KIND[k].i+' '+KIND[k].n+'</button>';}).join('')+'</div></div>'
     +'<div class="field"><label>名稱</label><input id="fName" value="'+esc(name||'')+'" placeholder="例：牛奶、冰箱、延長線"></div>'
     +'<div class="row2"><div class="field"><label>數量（選填）</label><input id="fQn" type="number" step="any" min="0" inputmode="decimal" value="'+esc(d.qn!==undefined?d.qn:((it&&it.qn!=null)?it.qn:''))+'" placeholder="例：3"></div>'
-    +'<div class="field"><label>單位</label><input id="fUnit" value="'+esc(d.unit!==undefined?d.unit:((it&&it.unit)||''))+'" placeholder="例：包" maxlength="6"></div></div>'
-    +'<div class="chips" id="unitChips" style="margin:-6px 0 12px">'+['包','瓶','盒','個','罐','袋'].map(function(u){return '<span data-u="'+u+'">'+u+'</span>';}).join('')+'</div>'
+    +'<div class="field"><label>單位</label><select id="fUnit">'+unitOptions(d.unit!==undefined?d.unit:((it&&it.unit)||''))+'</select></div></div>'
     +(CONSUMABLE[sheetKind]?'<div class="field"><label class="minrow"><input id="fMinOn" type="checkbox"'+((d.minOn!==undefined?d.minOn:(it&&it.minQ!=null))?' checked':'')+'>設定最低庫存</label>'
       +'<div id="minBox" style="display:none;margin-top:8px"><label>最低量</label><input id="fMin" type="number" step="any" min="0" inputmode="decimal" value="'+esc(d.minQ!==undefined?d.minQ:((it&&it.minQ!=null)?it.minQ:''))+'" placeholder="例：2"><div class="note2">剩這個數量以下，就自動加入待買</div></div></div>':'')
     +(sheetKind==='food'?'<div class="field"><label>種類</label><div class="seg ftseg" id="fType" data-v="'+(d.ftype||(it&&it.ftype)||guessFoodType(name))+'" data-manual="'+((d.ftype||(it&&it.ftype))?1:0)+'">'+FOOD_TYPES.map(function(t){return '<button type="button" data-ft="'+t[0]+'" class="'+((d.ftype||(it&&it.ftype)||guessFoodType(name))===t[0]?'on':'')+'">'+t[1]+'</button>';}).join('')+'</div></div>':'')
@@ -616,7 +619,7 @@ function openForm(it,keep){
     +'<button class="btn pri" id="bSave">儲存</button>';
   openSheet(isEdit?'編輯物品':'新增物品',body,f,'form');
   bindSheet();
-  (function(){ var ch=$('unitChips'); if(ch) ch.querySelectorAll('[data-u]').forEach(function(x){ x.onclick=function(){ $('fUnit').value=x.dataset.u; }; });
+  (function(){
     var mo=$('fMinOn'); if(mo){ var sync=function(){ $('minBox').style.display=mo.checked?'block':'none'; }; mo.onchange=sync; sync(); } })();
   $('bCancel').onclick=closeSheet; $('bSave').onclick=function(){saveForm(false);};
   if($('bAgain')) $('bAgain').onclick=function(){saveForm(true);};
@@ -867,7 +870,7 @@ if('serviceWorker' in navigator){
     var sp=document.createElement("span"); sp.textContent="選擇日期";
     sp.style.cssText="position:absolute;pointer-events:none;color:#999;font-size:15px;white-space:nowrap;transform:translateY(-50%)";
     par.appendChild(sp);
-    function place(){ sp.style.left=(inp.offsetLeft+14)+"px"; sp.style.top=(inp.offsetTop+inp.offsetHeight/2)+"px"; sp.style.display=(inp.value||inp.offsetParent===null)?"none":""; }
+    function place(){ sp.style.left=(inp.offsetLeft+14)+"px"; sp.style.top=(inp.offsetTop+inp.offsetHeight/2)+"px"; var empty=!(inp.value||inp.offsetParent===null); sp.style.display=empty?"":"none"; inp.style.color=empty?"transparent":""; }
     ["input","change","focus","blur"].forEach(function(e){ inp.addEventListener(e,place); });
     try{ var vd=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
       Object.defineProperty(inp,"value",{configurable:true,get:function(){return vd.get.call(this);},set:function(v){vd.set.call(this,v);place();}}); }catch(e){}
