@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-123";
+const BUILD_ID = "1009-125";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1909,8 +1909,9 @@ function _stockNeedList(){          // 要顯示在待購清單的庫存待買�
   Object.keys(st).forEach(function(id){ const x=st[id]; if(x && x.need && x.name && !real[_nmKey(x.name)]) out.push(Object.assign({}, x, {_stk:id, id:"stk_"+id, title:x.name, subcategory:STK_TO_SUB[x.kind]||"other", createdAt:x.needAt||0})); });
   return out;
 }
-function restockNeed(id, rec, expiry, fromRecord){      // 買到了：清掉待買、更新有效日期（可不填）
-  const upd={ need:null, needAt:null, needOnly:null, buyDate:ymd(new Date()) };
+function restockNeed(id, rec, expiry, fromRecord, newQty){      // 買到了：清掉待買、更新有效日期（可不填）；有設最低庫存的同時更新現有數量
+  const upd={ need:null, needAt:null, needOnly:null, needAuto:null, buyDate:ymd(new Date()) };
+  if(newQty!=null){ upd.qn=newQty; upd.qty=(Math.round(newQty*100)/100)+(rec.unit?" "+rec.unit:""); }
   if(rec.kind!=="appliance") upd.expiry = expiry||null;          // 新買的：舊的有效日期作廢，填了才有新的
   toast("✅ 已買到「"+(rec.name||"")+"」"+(upd.expiry?"，有效到 "+upd.expiry:""),2400);
   uref("stock/"+id).update(upd).catch(function(e){ console.error(e); toast("⚠️ 已買到，但庫存沒更新："+failMsg("更新", e),3500); });
@@ -1918,13 +1919,20 @@ function restockNeed(id, rec, expiry, fromRecord){      // 買到了：清掉待
 function cancelStockNeed(id, name){
   toast("已取消「"+name+"」的待買",2200);
   const _r=(state.stock||{})[id];
-  (_r && _r.needOnly ? uref("stock/"+id).remove() : uref("stock/"+id).update({ need:null, needAt:null })).catch(function(e){ console.error(e); toast(failMsg("取消", e)); });
+  (_r && _r.needOnly ? uref("stock/"+id).remove() : uref("stock/"+id).update({ need:null, needAt:null, needAuto:null })).catch(function(e){ console.error(e); toast(failMsg("取消", e)); });
 }
 function openStockBuy(id){
   const rec=(state.stock||{})[id]; if(!rec) return;
-  if(rec.kind!=="food" && rec.kind!=="med" && !rec.expiry){ restockNeed(id, rec, null); return; }     // 食材、藥品，或原本有填期限的才問
-  openSheet("買到「"+(rec.name||"")+"」了", '<div class="field"><label>新的有效日期（選填）</label><input id="stk_exp" type="date"></div>',
-    function(){ const v=($("stk_exp")||{}).value||""; closeSheet(); restockNeed(id, rec, v); }, null, "完成");
+  const askQ=(rec.minQ!=null && rec.qn!=null), askE=(rec.kind==="food" || rec.kind==="med" || !!rec.expiry);
+  if(!askQ && !askE){ restockNeed(id, rec, null); return; }     // 食材、藥品，或原本有填期限的才問；有設最低庫存的要問現有數量
+  openSheet("買到「"+(rec.name||"")+"」了",
+    (askQ?'<div class="field"><label>買到後現有數量'+(rec.unit?'（'+esc(rec.unit)+'）':'')+'</label><input id="stk_qn" type="number" step="any" min="0" inputmode="decimal" placeholder="例：6"></div>':'')
+    +(askE?'<div class="field"><label>新的有效日期（選填）</label><input id="stk_exp" type="date"></div>':''),
+    function(){
+      let nq=null;
+      if(askQ){ const q=parseFloat(($("stk_qn")||{}).value); if(!(q>=0)){ toast("請填買到後的數量，例如 6"); return; } nq=q; }
+      const v=($("stk_exp")||{}).value||""; closeSheet(); restockNeed(id, rec, v, false, nq);
+    }, null, "完成");
 }
 function stockNeedCardEl(r){
   const card=document.createElement("div"); card.className="card item";
@@ -1939,7 +1947,7 @@ function stockNeedCardEl(r){
       '<button type="button" class="btn-danger" id="sn_del">取消待買</button>', null, null, "關閉");
     $("sn_edit").addEventListener("click", function(){
       if(!canAdvanced()){ closeSheet(); showUpgrade("待購清單"); return; }
-      closeSheet();
+      closeSheet(); _convTitle=r.title;
       openRecordForm({ category:"shopping", title:r.title, subcategory:r.subcategory, stk:r.kind, qty:1 }, {}, true);
     });
     $("sn_del").addEventListener("click", function(){ closeSheet(); cancelStockNeed(r._stk, r.title); });
@@ -3119,7 +3127,9 @@ function savePocket(id, prev){
   })();
 }
 
+let _convTitle="", _formConv="";          // 從「庫存待買」轉成正式採購時，同名是正常的，不擋
 function openRecordForm(rec, presets, asCopy){
+  _formConv=_convTitle; _convTitle="";
   presets=presets||{};
   const isEdit=!!rec && !asCopy; const r=rec||{};
   const cat =r.category || presets.category || lastCat();
@@ -3460,6 +3470,7 @@ function saveRecord(id, prev){
     const _k=title.trim().toLowerCase();
     const _dup=Object.values(state.records||{}).find(x=>x && x.category==="shopping" && !isDone(x) && String(x.title||"").trim().toLowerCase()===_k);
     if(_dup){ toast("「"+title+"」已經在待購清單了"); return; }
+    if(_needRec(title) && _nmKey(_formConv)!==_nmKey(title)){ toast("「"+title+"」已在庫存待買，請直接在待購清單點那一筆",3200); return; }          // 庫存正在待買的同名物品：不另外新增，買到時才會更新數量
   }
   if(isShop){
     data.subcategory=$("rec_subcategory").value||"other";

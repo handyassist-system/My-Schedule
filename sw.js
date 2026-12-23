@@ -1,4 +1,4 @@
-// build 1009-123（匯出測驗統計改為只有明細表）
+// build 1009-125（待購：庫存待買同名不重複新增；買到了更新庫存數量）
 // 生活管家 Service Worker
 const CACHE_NAME = 'cal-cache-v7';
 const CORE = [
