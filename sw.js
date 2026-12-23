@@ -1,4 +1,4 @@
-// build 1009-126（生活管家：日期欄文字不重疊；庫存 82）
+// build 1009-127（管理員付款設定畫面）
 // 生活管家 Service Worker
 const CACHE_NAME = 'cal-cache-v7';
 const CORE = [

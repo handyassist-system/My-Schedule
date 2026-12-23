@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-126";
+const BUILD_ID = "1009-127";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -2136,6 +2136,134 @@ function openSetSub(title, html){
   var lock=$("calAddLocked");
   if(lock) lock.addEventListener("click", function(){ showUpgrade("多本行事曆"); });
 }
+/* ===== 付款設定（只有管理員）：改價格、早鳥/正式、付款開關 =====
+   實際寫入由後端 adminSetConfig 做，後端會再驗證管理員 Email；這裡只是介面。 */
+function openPaySettings(){
+  if(!state.isAdmin){ toast("無管理員權限"); return; }
+  if(!window.payCall){ toast("付款模組尚未載入，請稍後再試"); return; }
+  var cur=null;   // 後端目前的設定
+  function digits(v){ return String(v==null?"":v).replace(/[^0-9]/g,"").slice(0,6); }
+  function tierName(t){ return t==="regular"?"正式價":"早鳥價"; }
+  function draw(msg){
+    var h='<div class="pay-set" style="padding:4px 2px 24px">';
+    if(!cur){
+      h+='<div style="padding:28px 8px;text-align:center;color:#6B7280;line-height:1.8">'+esc(msg||"讀取中…")+'</div>';
+      if(msg && msg!=="讀取中…") h+='<button type="button" id="psRetry" class="btn" style="width:100%;padding:13px;border-radius:12px;border:1.5px solid #3E9B8E;background:#fff;color:#3E9B8E;font-weight:700;font-size:15px">重新讀取</button>';
+      h+='</div>';
+      return h;
+    }
+    var on=cur.payment.enabled===true;
+    h+='<div style="background:#fff;border:1px solid #E5E7EB;border-radius:14px;padding:16px;margin-bottom:14px">'
+      +'<div style="font-weight:800;font-size:15px;margin-bottom:10px">付款功能</div>'
+      +'<div style="display:flex;gap:8px">'
+      +'<button type="button" class="ps-en" data-v="1" style="flex:1;padding:12px;border-radius:12px;font-size:15px;font-weight:700"></button>'
+      +'<button type="button" class="ps-en" data-v="0" style="flex:1;padding:12px;border-radius:12px;font-size:15px;font-weight:700"></button>'
+      +'</div>'
+      +'<div style="font-size:12px;color:#6B7280;margin-top:8px;line-height:1.7">暫停時客人看得到升級畫面，但不能付款。已付款的客人不受影響。</div>'
+      +'</div>';
+    h+='<div style="background:#fff;border:1px solid #E5E7EB;border-radius:14px;padding:16px;margin-bottom:14px">'
+      +'<div style="font-weight:800;font-size:15px;margin-bottom:10px">價格（元／年）</div>'
+      +'<label style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:15px">早鳥價'
+      +'<input id="psEarly" inputmode="numeric" maxlength="6" autocomplete="off" style="width:120px;padding:10px;border:1.5px solid #D1D5DB;border-radius:10px;font-size:16px;text-align:right"></label>'
+      +'<label style="display:flex;align-items:center;justify-content:space-between;font-size:15px">正式價'
+      +'<input id="psRegular" inputmode="numeric" maxlength="6" autocomplete="off" style="width:120px;padding:10px;border:1.5px solid #D1D5DB;border-radius:10px;font-size:16px;text-align:right"></label>'
+      +'</div>';
+    h+='<div style="background:#fff;border:1px solid #E5E7EB;border-radius:14px;padding:16px;margin-bottom:14px">'
+      +'<div style="font-weight:800;font-size:15px;margin-bottom:10px">現在賣哪一個價格</div>'
+      +'<div style="display:flex;gap:8px">'
+      +'<button type="button" class="ps-tier" data-v="early" style="flex:1;padding:12px;border-radius:12px;font-size:15px;font-weight:700">早鳥價</button>'
+      +'<button type="button" class="ps-tier" data-v="regular" style="flex:1;padding:12px;border-radius:12px;font-size:15px;font-weight:700">正式價</button>'
+      +'</div>'
+      +'<div style="font-size:12px;color:#6B7280;margin-top:8px;line-height:1.7">只影響之後新建立的訂單，已在付款中的訂單金額不變。</div>'
+      +'</div>';
+    h+='<button type="button" id="psSave" style="width:100%;border:none;background:#3E9B8E;color:#fff;border-radius:12px;padding:15px;font-size:16px;font-weight:800;min-height:52px">儲存</button>';
+    h+='<div id="psMsg" style="text-align:center;font-size:12px;color:#8A8A93;margin-top:10px;line-height:1.7"></div>';
+    h+='</div>';
+    return h;
+  }
+  function paint(btn, active, ac){
+    btn.style.border='2px solid '+(active?ac:'#D1D5DB');
+    btn.style.background=active?ac:'#fff';
+    btn.style.color=active?'#fff':'#39423C';
+  }
+  // 畫面上正在編輯的值（還沒儲存）
+  var draft={ enabled:false, active:"early" };
+  function bind(){
+    var body=$("setSubBody"); if(!body) return;
+    var rt=$("psRetry"); if(rt) rt.addEventListener("click", load);
+    if(!cur) return;
+    var e=$("psEarly"), r=$("psRegular");
+    function refresh(){
+      body.querySelectorAll(".ps-en").forEach(function(b){
+        var v=b.getAttribute("data-v")==="1";
+        b.textContent = v?"開放":"暫停";
+        paint(b, draft.enabled===v, v?"#3E9B8E":"#C2410C");
+      });
+      body.querySelectorAll(".ps-tier").forEach(function(b){ paint(b, draft.active===b.getAttribute("data-v"), "#3E9B8E"); });
+    }
+    [e,r].forEach(function(inp){ inp.addEventListener("input", function(){ var d=digits(inp.value); if(inp.value!==d) inp.value=d; }); });
+    body.querySelectorAll(".ps-en").forEach(function(b){ b.addEventListener("click", function(){ draft.enabled=b.getAttribute("data-v")==="1"; refresh(); }); });
+    body.querySelectorAll(".ps-tier").forEach(function(b){ b.addEventListener("click", function(){ draft.active=b.getAttribute("data-v"); refresh(); }); });
+    refresh();
+    $("psSave").addEventListener("click", save);
+  }
+  function show(msg){
+    var body=$("setSubBody"); if(!body) return;
+    body.innerHTML=draw(msg);
+    if(cur){
+      $("psEarly").value=String(cur.price.early==null?"":cur.price.early);
+      $("psRegular").value=String(cur.price.regular==null?"":cur.price.regular);
+    }
+    bind();
+  }
+  function load(){
+    cur=null;
+    show("讀取中…");
+    window.payCall("adminGetConfig",{}).then(function(r){
+      cur={ price:{ early:r.price.early, regular:r.price.regular, active:(r.price.active==="regular"?"regular":"early") }, payment:{ enabled:r.payment.enabled===true } };
+      draft={ enabled:cur.payment.enabled, active:cur.price.active };
+      show();
+    }).catch(function(e){
+      cur=null;
+      show((e && e.code==="permission_denied") ? "沒有權限。請確認已用管理員帳號登入，且 Email 已驗證。" : "讀取失敗："+((e&&e.message)||"請稍後再試"));
+    });
+  }
+  function save(){
+    var btn=$("psSave"), msg=$("psMsg");
+    var ev=digits($("psEarly").value), rv=digits($("psRegular").value);
+    var en=Number(ev), rn=Number(rv);
+    if(!ev || !(en>=1 && en<=100000)){ toast("早鳥價請填 1～100000 的整數"); return; }
+    if(!rv || !(rn>=1 && rn<=100000)){ toast("正式價請填 1～100000 的整數"); return; }
+    var send={}, lines=[];
+    var price={};
+    if(en!==cur.price.early){ price.early=en; lines.push("早鳥價：NT$"+cur.price.early+" → NT$"+en); }
+    if(rn!==cur.price.regular){ price.regular=rn; lines.push("正式價：NT$"+cur.price.regular+" → NT$"+rn); }
+    if(draft.active!==cur.price.active){ price.active=draft.active; lines.push("現在賣：" +tierName(cur.price.active)+" → "+tierName(draft.active)); }
+    if(Object.keys(price).length) send.price=price;
+    if(draft.enabled!==cur.payment.enabled){ send.payment={ enabled:draft.enabled }; lines.push("付款功能："+(cur.payment.enabled?"開放":"暫停")+" → "+(draft.enabled?"開放":"暫停")); }
+    if(!lines.length){ toast("沒有變更"); return; }
+    var finalAmt = draft.active==="regular" ? rn : en;
+    var tail = "儲存後，客人看到的價格是 NT$"+finalAmt+"，付款功能"+(draft.enabled?"開放中":"已暫停")+"。";
+    var msgHtml = '<div style="text-align:left;line-height:1.9">'+lines.map(esc).join("<br>")+'<br><br>'+esc(tail)+'</div>';
+    var ask = window.confirmDialog
+      ? window.confirmDialog({ title:"確定要儲存嗎？", html:msgHtml, okText:"儲存", cancelText:"再想想", accent:"#3E9B8E" })
+      : Promise.resolve(window.confirm("確定要儲存嗎？\n\n"+lines.join("\n")+"\n\n"+tail));
+    ask.then(function(ok){
+      if(!ok) return;
+      btn.disabled=true; btn.style.opacity=".6"; if(msg) msg.textContent="儲存中…";
+      window.payCall("adminSetConfig", send).then(function(){
+        toast("已儲存");
+        load();   // 重新讀一次，畫面以後端實際內容為準
+      }).catch(function(e){
+        btn.disabled=false; btn.style.opacity="1";
+        if(msg) msg.textContent="";
+        toast("儲存失敗："+((e&&e.message)||"請稍後再試"), 3500);
+      });
+    });
+  }
+  openSetSub("💳 付款設定","");
+  load();
+}
 function closeSetSub(){ var pg=$("setSub"); if(pg) pg.classList.remove("show"); }
 function setSubOpen(){ var pg=$("setSub"); return !!(pg && pg.classList.contains("show")); }
 function closeSettingsPage(){
@@ -2212,6 +2340,7 @@ function openCalManager(){
   if(state.isAdmin){
     html+='<div class="set-list">'
       + row('goAdminFromCal','🔑','訂閱管理')
+      + row('goPaySet','💳','付款設定')
       + row('pvFromCal','🧪','預覽使用者畫面')
       + row('quizExportBtn','📊','匯出測驗統計（Excel）')
       + '</div>';
@@ -2252,6 +2381,7 @@ function openCalManager(){
     });
   });
   if($("goAdminFromCal")) $("goAdminFromCal").addEventListener("click", function(){ openAdminPanel(); });
+  if($("goPaySet")) $("goPaySet").addEventListener("click", function(){ openPaySettings(); });
   if($("quizExportBtn")) $("quizExportBtn").addEventListener("click", function(){ quizStatsExport(); });
   if($("admSendVerify")) $("admSendVerify").addEventListener("click", function(){
     var b=this, u=null; try{ u=firebase.auth().currentUser; }catch(e){}
