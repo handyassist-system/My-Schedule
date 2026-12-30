@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-127";
+const BUILD_ID = "1009-129";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1456,6 +1456,7 @@ async function proceedLogin(email, manual){
   }
   enterApp();
   try{ if(window.payReturnCheck) window.payReturnCheck(); }catch(e){}
+  try{ if(window.payPendingCheck) setTimeout(window.payPendingCheck, 1200); }catch(e){}
   return true;
 }
 
@@ -1563,6 +1564,29 @@ async function quizStatsExport(){
   a.href=url; a.download="宮廷測驗統計_"+d+".csv"; document.body.appendChild(a); a.click();
   setTimeout(function(){ try{ document.body.removeChild(a); URL.revokeObjectURL(url); }catch(e){} }, 1500);
   toast("已匯出 "+n+" 筆", 3000);
+}
+async function payListExport(){
+  var u=null; try{ u=auth&&auth.currentUser; }catch(e){}
+  if(!state.isAdmin || !u || String(u.email||"").toLowerCase()!==ADMIN_EMAIL || u.emailVerified!==true){ toast("無管理員權限"); return; }
+  if(!window.payCall){ toast("暫時無法匯出"); return; }
+  toast("匯出中…", 4000);
+  var r;
+  try{ r = await window.payCall("adminListOrders", {}); }
+  catch(e){ toast(navigator.onLine ? "讀取失敗，請稍後再試" : "讀取失敗，請確認網路後再試", 3000); return; }
+  var rows=(r&&r.rows)||[];
+  if(!rows.length){ toast("目前還沒有付款紀錄", 3000); return; }
+  function q(v){ v=String(v==null?"":v); if(/^[=+\-@]/.test(v)) v="'"+v; return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+  function tw(ms){ return ms ? new Date(ms+8*3600000).toISOString().replace("T"," ").slice(0,16) : ""; }
+  var out=[["付款日","客人 Email","訂單編號","金額","狀態","新到期日"].map(q).join(",")];
+  rows.forEach(function(o){
+    out.push([tw(o.paidAt), o.email, o.orderNo, o.amount==null?"":o.amount, o.label, o.expiry||""].map(q).join(","));
+  });
+  var d=new Date(Date.now()+8*3600000).toISOString().slice(0,10).replace(/-/g,"");
+  var blob=new Blob(["\uFEFF"+out.join("\r\n")], {type:"text/csv;charset=utf-8"});
+  var url=URL.createObjectURL(blob), a=document.createElement("a");
+  a.href=url; a.download="付款清單_"+d+".csv"; document.body.appendChild(a); a.click();
+  setTimeout(function(){ try{ document.body.removeChild(a); URL.revokeObjectURL(url); }catch(e){} }, 1500);
+  toast("已匯出 "+rows.length+" 筆（含客人 Email，請妥善保管）", 4000);
 }
 function openAdminPanel(){
   if(!state.isAdmin){ try{ toast("無管理員權限"); }catch(e){} return; }   // 守衛：非管理員一律擋下
@@ -2343,6 +2367,7 @@ function openCalManager(){
       + row('goPaySet','💳','付款設定')
       + row('pvFromCal','🧪','預覽使用者畫面')
       + row('quizExportBtn','📊','匯出測驗統計（Excel）')
+      + row('payExportBtn','🧾','匯出付款清單（Excel）')
       + '</div>';
   }
 
@@ -2383,6 +2408,7 @@ function openCalManager(){
   if($("goAdminFromCal")) $("goAdminFromCal").addEventListener("click", function(){ openAdminPanel(); });
   if($("goPaySet")) $("goPaySet").addEventListener("click", function(){ openPaySettings(); });
   if($("quizExportBtn")) $("quizExportBtn").addEventListener("click", function(){ quizStatsExport(); });
+  if($("payExportBtn")) $("payExportBtn").addEventListener("click", function(){ payListExport(); });
   if($("admSendVerify")) $("admSendVerify").addEventListener("click", function(){
     var b=this, u=null; try{ u=firebase.auth().currentUser; }catch(e){}
     if(!u){ toast("請先登入"); return; }
@@ -4978,9 +5004,21 @@ function appHandleBack(){
   // 沒有免費版的 App：試用到期轉唯讀，後台不提供「改為免費版」，到期顯示為「已到期」
   var NO_FREE_APPS = { crm:true };
   function planText(appId, plan){ return (plan==='free' && NO_FREE_APPS[appId]) ? '已到期' : (PLAN_TXT[plan]||plan); }
+  // 開通完整版的起算日：試用還沒到期 → 從試用結束日往後一年（保留剩餘天數）；否則從今天起算一年
+  function openBaseMs(app, sub){
+    var now=Date.now();
+    if(!sub || sub.plan!=='trial') return now;
+    var exp=sub.expiry;
+    if(app && app.id==='cal'){
+      var st0=Number(sub.trialStartedAt||sub.createdAt||0);
+      if(st0>0){ var cap=ymd(st0+TRIAL_DAYS*86400000); if(!exp || cap<exp) exp=cap; }
+    }
+    var ms=exp ? Date.parse(exp+'T23:59:59') : 0;
+    return (ms && ms>now) ? ms : now;
+  }
   function devLimit(p){ return (p==='full'||p==='basic'||p==='family'||p==='trial') ? 3 : 1; }
 
-  var S = { data:{}, tab:'all', q:'', loading:false, sel:null, selApp:null,
+  var S = { orders:null, data:{}, tab:'all', q:'', loading:false, sel:null, selApp:null,
             addPlan:'full', addMonths:12, addApp:'crm' };
 
   /* ---------- 小工具 ---------- */
@@ -5053,6 +5091,27 @@ function appHandleBack(){
       catch(e){ out[a.id]=null; }
     }
     S.data=out; S.loading=false; render();
+    loadOrders();
+  }
+  // 付款紀錄（只有生活管家有；讀不到就不顯示付款日，不影響其他功能）
+  async function loadOrders(){
+    S.orders=null;
+    try{
+      if(!window.payCall) return;
+      var r=await window.payCall('adminListOrders', {});
+      var m={};
+      (r&&r.rows||[]).forEach(function(o){ var k=eKey(o.email); (m[k]=m[k]||[]).push(o); });
+      S.orders=m;
+    }catch(e){ S.orders=null; }
+    render();
+  }
+  function ordersOf(key){ return (S.orders&&S.orders[key])||[]; }
+  function md(ms){ var d=new Date(ms); return (d.getMonth()+1)+'/'+d.getDate(); }
+  function ymdSl(ms){ return slash(ymd(ms)); }
+  // 目前這位客人「正在生效」的付款：最新一筆已開通
+  function lastPaid(key){
+    var a=ordersOf(key).filter(function(o){ return o.status==='activated'; });
+    return a.length ? a[0] : null;
   }
   function rows(){
     var map={};
@@ -5093,6 +5152,11 @@ function appHandleBack(){
     return m;
   }
 
+  function payDateHtml(key, appId, st){
+    if(appId!=='cal' || !st || st.disabled || st.expired || st.rawPlan!=='full') return '';
+    var o=lastPaid(key); if(!o || !o.paidAt) return '';
+    return '<span style="font-size:12px;color:#7b8794;margin-left:6px;white-space:nowrap">付款 '+md(o.paidAt)+'</span>';
+  }
   /* ---------- 畫面 ---------- */
   function render(){
     var body=document.getElementById('subsBody'); if(!body) return;
@@ -5121,7 +5185,7 @@ function appHandleBack(){
         return '<div class="subs-line" data-k="'+esc(r.key)+'" data-a="'+a.id+'">'+
                '<span class="subs-ico">'+a.icon+'</span>'+
                '<span class="subs-app">'+a.name+'</span>'+
-               statHtml(st, a.id)+
+               statHtml(st, a.id)+payDateHtml(r.key, a.id, st)+
                '<span class="subs-arrow">›</span></div>';
       }).join('');
       return '<div class="subs-card"><div class="subs-email">'+esc(r.email)+'</div>'+
@@ -5200,6 +5264,7 @@ function appHandleBack(){
       var ref=firebase.database().ref(app.path+key);
       var snap=await ref.once('value');
       if(snap.val()){
+        exp=ymd(addMonths(openBaseMs(app, snap.val()), S.addMonths));
         // 已經有帳號（多半是試用中的人付錢了）→ 只升級方案與到期日，
         // 不動 devices / clientsCreated，他既有的資料與裝置都保留
         await ref.update({ plan:'full', expiry:exp, expiresAtMs:Date.parse(exp+'T23:59:59'), status:'active', deviceLimit:devLimit('full') });
@@ -5213,6 +5278,74 @@ function appHandleBack(){
       }
       closeSheet(); await load();
     }catch(e){ toast(fail('開通', e)); btn.disabled=false; btn.textContent='確定開通'; }
+  }
+  /* ---------- 付款紀錄與撤銷 ---------- */
+  var KIND_TXT={ refund:'退款', dispute:'爭議', other:'其他' };
+  function payBlockHtml(key, appId){
+    if(appId!=='cal') return '';
+    if(S.orders===null) return '<div class="subs-label">付款紀錄</div><div style="font-size:13px;color:#7b8794;padding:6px 0">付款紀錄讀取中或暫時讀不到</div>';
+    var list=ordersOf(key);
+    if(!list.length) return '<div class="subs-label">付款紀錄</div><div style="font-size:13px;color:#7b8794;padding:6px 0">沒有付款紀錄</div>';
+    var canRevoke=false;
+    var html=list.map(function(o){
+      var can=(o.status==='activated'||o.status==='paid'); if(can) canRevoke=true;
+      return '<div class="subs-row2" style="align-items:flex-start;flex-wrap:wrap"><span style="width:auto;min-width:52px">'+esc(md(o.paidAt))+'</span>'+
+        '<span class="v" style="font-size:13px;line-height:1.5">'+esc(o.label)+(o.amount!=null?'　$'+esc(o.amount):'')+
+        (o.expiry?'<br>到期 '+esc(slash(o.expiry)):'')+
+        (o.status==='revoked'&&o.revokeReason?'<br>原因：'+esc(o.revokeReason):'')+
+        '<br><span style="color:#9aa5b1;font-size:12px">'+esc(o.orderNo)+'</span></span>'+
+        (can?'<button type="button" class="subs-mini mRevoke" data-no="'+esc(o.orderNo)+'">撤銷</button>':'')+'</div>';
+    }).join('');
+    return '<div class="subs-label">付款紀錄</div>'+html+
+      (canRevoke?'<div style="font-size:12px;color:#9aa5b1;padding:6px 0">撤銷不會退款，請先到藍新後台退款。</div>':'');
+  }
+  function openRevoke(orderNo, email, key, appId){
+    var kind='refund';
+    sheet('<div class="subs-sh-title">撤銷付款</div>'+
+      '<div class="subs-sh-sub">'+esc(email)+'<br>'+esc(orderNo)+'</div>'+
+      '<div class="subs-label">原因類別</div>'+
+      '<div class="subs-chips" id="rvK">'+['refund','dispute','other'].map(function(k){
+        return '<button type="button" class="subs-chip'+(k===kind?' on':'')+'" data-v="'+k+'">'+KIND_TXT[k]+'</button>'; }).join('')+'</div>'+
+      '<div class="subs-label">原因說明（至少 2 個字）</div>'+
+      '<input type="text" class="subs-input" id="rvR" maxlength="100" placeholder="例如：客人來信要求退款" autocomplete="off">'+
+      '<div style="font-size:12px;color:#9aa5b1;padding:8px 0 0">撤銷不會退款，請先到藍新後台退款。</div>'+
+      '<button type="button" class="subs-primary" id="rvGo">下一步</button>'+
+      '<button type="button" class="subs-ghost" id="rvBack">取消</button>');
+    var box=document.getElementById('rvK');
+    box.querySelectorAll('.subs-chip').forEach(function(b){
+      b.onclick=function(){ box.querySelectorAll('.subs-chip').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); kind=b.getAttribute('data-v'); };
+    });
+    document.getElementById('rvBack').onclick=function(){ openManage(key, appId); };
+    document.getElementById('rvGo').onclick=function(){
+      var reason=(document.getElementById('rvR').value||'').trim();
+      if(reason.length<2){ toast('請填原因（至少 2 個字）'); return; }
+      confirmRevoke(orderNo, email, kind, reason, 'restore', key, appId);
+    };
+  }
+  function confirmRevoke(orderNo, email, kind, reason, mode, key, appId){
+    var free = mode==='free';
+    window.confirmDialog({ title: free ? '改回免費版並撤銷？' : '撤銷這筆付款？',
+      html: esc(email)+'<br>'+esc(orderNo)+'<br>類別：'+esc(KIND_TXT[kind])+'　原因：'+esc(reason)+'<br><br>'+
+            (free ? '這位客人會<b>直接變成免費版</b>。' : '這位客人會<b>還原成付款前的狀態</b>（原本的試用或到期日）。')+
+            '<br>撤銷不會退款，請確認已在藍新後台處理。',
+      okText: free ? '改回免費版' : '撤銷', danger:true, accent:'#2B93B8' })
+    .then(function(ok){ if(ok) runRevoke(orderNo, email, kind, reason, mode, key, appId); });
+  }
+  async function runRevoke(orderNo, email, kind, reason, mode, key, appId){
+    try{
+      await window.payCall('adminRevokeOrder', { orderNo:orderNo, mode:mode, kind:kind, reason:reason });
+      toast('已撤銷');
+      closeSheet(); await load();
+    }catch(e){
+      var c=e&&e.code;
+      if(c==='changed_since'){
+        window.confirmDialog({ title:'無法還原', html:'開通後這位客人的方案又被改過，不能自動還原。<br>要改成「免費版」並撤銷嗎？', okText:'改回免費版', danger:true, accent:'#2B93B8' })
+          .then(function(ok){ if(ok) runRevoke(orderNo, email, kind, reason, 'free', key, appId); });
+        return;
+      }
+      if(c==='already_revoked'){ toast('這筆已經撤銷過了'); closeSheet(); await load(); return; }
+      toast(fail('撤銷', e));
+    }
   }
   /* ---------- 管理單一客戶 ---------- */
   function openManage(key, appId){
@@ -5240,7 +5373,7 @@ function appHandleBack(){
     var path=app.path+key;
     var curMs = st.expiry ? Date.parse(st.expiry+'T23:59:59') : 0;
     var renewTo = ymd(addMonths(Math.max(curMs||0, Date.now()), 12));
-    var openTo  = ymd(addMonths(Date.now(), 12));
+    var openTo  = ymd(addMonths(openBaseMs(app, sub), 12));
     var subLine = active ? ('完整版 · 到期 '+slash(st.expiry||'—'))
                 : (st.expired ? ('已到期（'+slash(st.expiry)+'）') : planText(app.id, st.rawPlan));
     sheet(
@@ -5250,6 +5383,7 @@ function appHandleBack(){
         ? '<button type="button" class="subs-primary" id="mRenew">續約一年（到 '+slash(renewTo)+'）</button>'+
           '<button type="button" class="subs-ghost" id="mSet">自訂到期日</button>'
         : '<button type="button" class="subs-primary" id="mOpen">開通完整版一年</button>')+
+      payBlockHtml(key, app.id)+
       '<div class="subs-label">管理</div>'+
       '<div class="subs-row2"><span>裝置</span><span class="v">'+used+' / '+(sub.deviceLimit||devLimit(st.rawPlan))+'</span>'+
         '<button type="button" class="subs-mini" id="mDev">清除</button></div>'+
@@ -5259,6 +5393,9 @@ function appHandleBack(){
       '<button type="button" class="subs-danger" id="mDel">刪除帳號</button>'
     );
 
+    document.querySelectorAll('.mRevoke').forEach(function(b){
+      b.onclick=function(){ openRevoke(b.getAttribute('data-no'), email, key, appId); };
+    });
     var bOpen=document.getElementById('mOpen');
     if(bOpen) bOpen.onclick=function(){
       confirmBox('幫「'+email+'」開通'+app.name+'完整版一年？\n\n到期日：'+slash(openTo), function(){ activateFull(path); }, '開通');
@@ -5294,7 +5431,9 @@ function appHandleBack(){
   // 開通：方案改完整版、從今天起算一年（付款後用；試用或免費帳號才會出現這個按鈕）
   async function activateFull(path){
     try{
-      var next = ymd(addMonths(Date.now(), 12));
+      var app0=SUBS_APPS.filter(function(a){ return path.indexOf(a.path)===0; })[0];
+      var snap0=await firebase.database().ref(path).once('value');
+      var next = ymd(addMonths(openBaseMs(app0, snap0.val()), 12));
       await firebase.database().ref(path).update({ plan:'full', expiry:next, expiresAtMs:Date.parse(next+'T23:59:59'), status:'active', deviceLimit:devLimit('full') });
       toast('已開通完整版，到期 '+slash(next));
       closeSheet(); await load();
@@ -5379,7 +5518,7 @@ function appHandleBack(){
 (function(){
   var FN_BASE = 'https://us-central1-my-project-c89db.cloudfunctions.net/';
   var GATEWAYS = ['https://ccore.newebpay.com/', 'https://core.newebpay.com/'];
-  var AGREE_TEXT = '我已了解：本服務提供 21 天全功能免費試用，請確認符合需求後再付款。付款並開通完整版後，恕不提供退款。';
+  var AGREE_LINES = ['我已了解：本服務提供 21 天全功能免費試用，請確認符合需求後再付款。','我同意付款後立即開通完整版服務，並了解本服務為線上服務，開通後不適用七日解除權（鑑賞期），恕不提供退款。'];
   var info = null;   // { available, amount, tier } 由後端回傳
 
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){
@@ -5433,7 +5572,7 @@ function appHandleBack(){
       '<div style="color:#6B7280;font-size:13px;margin-top:6px">含庫存管理</div>'+
       '<label for="payAgree" style="display:flex;gap:9px;align-items:flex-start;margin-top:15px;font-size:12px;line-height:1.65;color:#39423C;cursor:pointer">'+
         '<input type="checkbox" id="payAgree" style="flex:none;width:18px;height:18px;margin-top:1px;accent-color:'+ac+'">'+
-        '<span>'+esc(AGREE_TEXT)+'</span>'+
+        '<span>'+AGREE_LINES.map(esc).join('<br>')+'</span>'+
       '</label>'+
       '<div style="margin-top:6px;font-size:12px"><a href="javascript:void(0)" id="payTerms" style="color:'+ac+';text-decoration:underline">付款與退款說明</a></div>'+
       '<button type="button" id="payGo" disabled style="width:100%;border:none;background:#C8CFD6;color:#fff;border-radius:12px;padding:15px;font-size:16px;font-weight:800;margin-top:12px;min-height:50px;font-family:inherit;cursor:not-allowed">前往付款</button>'+
@@ -5523,6 +5662,28 @@ function appHandleBack(){
   }
   function bannerOff(){ var b=document.getElementById('payBanner'); if(b) b.remove(); }
 
+  // 付款處理中訊息：不自動消失，客人可按「聯繫客服」；開通後就不會再出現
+  function pendingBox(orderNo){
+    if(document.getElementById('payPending')) return;
+    var b=document.createElement('div'); b.id='payPending';
+    b.style.cssText='position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));background:#1F2724;color:#fff;padding:14px 16px;border-radius:12px;font-size:14px;line-height:1.6;z-index:10060;';
+    b.innerHTML='<div>付款處理中。<br>如果幾分鐘後還沒開通，請聯繫客服，並提供訂單編號：<b>'+esc(orderNo||'')+'</b></div>'+
+      '<div style="display:flex;gap:10px;margin-top:10px">'+
+      '<button type="button" id="payPendLine" style="flex:1;border:none;border-radius:8px;padding:10px;font-size:14px;font-weight:700;background:#fff;color:#1F2724;font-family:inherit">聯繫客服</button>'+
+      '<button type="button" id="payPendX" style="flex:none;border:1px solid #6b7672;border-radius:8px;padding:10px 14px;font-size:14px;background:transparent;color:#fff;font-family:inherit">稍後</button></div>';
+    document.body.appendChild(b);
+    document.getElementById('payPendLine').onclick=function(){ try{ window.open(LINE_URL,'_blank'); }catch(e){ location.href=LINE_URL; } };
+    document.getElementById('payPendX').onclick=function(){ b.remove(); };
+  }
+  // 每次打開 App：有「已收款但還沒開通」的訂單就提醒
+  window.payPendingCheck = async function(){
+    try{
+      if(window._pvOn || (typeof state!=='undefined' && state.isAdmin)) return;
+      var r = await callFn('getMyPendingOrder', {});
+      if(r && r.pending && !document.getElementById('payBanner')) pendingBox(r.pending.orderNo);
+    }catch(e){}
+  };
+
   // 登入進入 App 後呼叫一次
   window.payReturnCheck = function(){
     var p = _payParam; _payParam = null;
@@ -5544,9 +5705,9 @@ function appHandleBack(){
         bannerOff(); tip(r.label || '付款未完成', 4000); return;
       }
       if(r && (r.status==='amount_mismatch' || r.status==='activation_failed')){
-        bannerOff(); tip(r.label, 6000); return;
+        bannerOff(); pendingBox(p); return;
       }
-      if(tries >= 24){ banner('付款處理中，稍後會自動開通；久未開通請聯繫客服'); setTimeout(bannerOff, 8000); return; }
+      if(tries >= 24){ bannerOff(); pendingBox(p); return; }
       setTimeout(loop, 2500);
     })();
   };
