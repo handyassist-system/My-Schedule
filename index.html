@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-130";
+const BUILD_ID = "1009-132";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -5734,7 +5734,7 @@ function appHandleBack(){
     crm:  { name:'客戶管理', trial:'三十',   price:'7,200', noFree:true, devTxt:'完整版之同一帳號至多得於二台裝置登入，試用期間為一台。' }   // noFree：沒有免費版，試用到期轉唯讀
   };
   var C = CFG[APP] || CFG.cal;
-  var PRICE_TXT = { cal:'依付款頁面顯示之價格為準（一年期）', cook:'依付款頁面顯示之價格為準（一年期）', trv:'依付款頁面顯示之價格為準（一年期）',
+  var PRICE_TXT = { cal:'以付款頁面所示為準', cook:'以付款頁面所示為準', trv:'以付款頁面所示為準',
                     crm:'新臺幣 7,200 元／年（早鳥價：限 2026 年 12 月 30 日前購買之前三十名，6,000 元，並加贈生活管家一年；續約維持同價）' };
   C.priceTxt = PRICE_TXT[APP] || PRICE_TXT.cal;
 
@@ -5880,7 +5880,8 @@ function appHandleBack(){
       '.lg-ol>li::before{content:"（"counter(lgi,cjk-ideographic)"）";position:absolute;left:0;color:#5D6A62;}'+
       '.lg-t{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:14px;}'+
       '.lg-t td{padding:8px 0;border-bottom:1px solid #EDF0EC;}'+
-      '.lg-t td:last-child{text-align:right;color:#14564A;font-weight:600;padding-left:12px;}'+
+      '.lg-t td:first-child{white-space:nowrap;width:1%;}'+
+      '.lg-t td:last-child{text-align:left;color:#14564A;font-weight:600;padding-left:16px;}'+
       '.lg-foot{flex:none;padding:12px 18px calc(16px + env(safe-area-inset-bottom));border-top:1px solid #EAEDE8;background:#fff;}'+
       '.lg-close{width:100%;background:#F2F4F1;color:#3B443E;border:1px solid #DDE2DA;border-radius:10px;'+
         'padding:13px;font-size:15px;font-family:inherit;min-height:48px;cursor:pointer;}';
