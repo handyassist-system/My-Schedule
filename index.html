@@ -880,7 +880,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-129";
+const BUILD_ID = "1009-130";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -5734,7 +5734,7 @@ function appHandleBack(){
     crm:  { name:'客戶管理', trial:'三十',   price:'7,200', noFree:true, devTxt:'完整版之同一帳號至多得於二台裝置登入，試用期間為一台。' }   // noFree：沒有免費版，試用到期轉唯讀
   };
   var C = CFG[APP] || CFG.cal;
-  var PRICE_TXT = { cal:'新臺幣 990 元／年', cook:'新臺幣 990 元／年', trv:'新臺幣 990 元／年',
+  var PRICE_TXT = { cal:'依付款頁面顯示之價格為準（一年期）', cook:'依付款頁面顯示之價格為準（一年期）', trv:'依付款頁面顯示之價格為準（一年期）',
                     crm:'新臺幣 7,200 元／年（早鳥價：限 2026 年 12 月 30 日前購買之前三十名，6,000 元，並加贈生活管家一年；續約維持同價）' };
   C.priceTxt = PRICE_TXT[APP] || PRICE_TXT.cal;
 
