@@ -344,6 +344,7 @@
   .chip-add input{flex:1;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;outline:none}
   .chip-add button{flex:none;padding:0 15px;border-radius:10px;background:var(--bg);color:var(--muted);font-weight:600}
   .label-row{display:flex;align-items:center;justify-content:space-between}
+  .dclr{position:absolute;top:-10px;right:0;min-height:36px;padding:6px 4px;border:0;background:none;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer}.dclr[hidden],input[style*="display: none"] + .dclr{display:none}
   .clr-btn{font-size:12px;color:#E8735C;cursor:pointer;font-weight:600;user-select:none}
   .manage-link{font-size:12px;color:var(--primary);font-weight:600}
   .person-row{display:flex;align-items:center;justify-content:space-between;padding:11px 2px;border-top:1px solid var(--line)}
@@ -880,7 +881,7 @@ const CAT_COLOR = { life:"#2CA02C", work:"#1F77B4", health:"#D62728", travel:"#1
 //  APP_VER  = 對客人顯示的版本，販售後正式改版才往上加（v1.1、v1.2…）
 //  BUILD_ID = 每次交付的更新編號，只有管理員看得到，用來確認上傳的是最新版
 const APP_VER = "v1.0";
-const BUILD_ID = "1009-132";
+const BUILD_ID = "1009-133";
 function renderVerTag(){
   try{
     var _vt=document.getElementById("appVerTag"); if(!_vt) return;
@@ -1951,7 +1952,7 @@ function openStockBuy(id){
   if(!askQ && !askE){ restockNeed(id, rec, null); return; }     // 食材、藥品，或原本有填期限的才問；有設最低庫存的要問現有數量
   openSheet("買到「"+(rec.name||"")+"」了",
     (askQ?'<div class="field"><label>買到後現有數量'+(rec.unit?'（'+esc(rec.unit)+'）':'')+'</label><input id="stk_qn" type="number" step="any" min="0" inputmode="decimal" placeholder="例：6"></div>':'')
-    +(askE?'<div class="field"><label>新的有效日期（選填）</label><input id="stk_exp" type="date"></div>':''),
+    +(askE?'<div class="field"><label>新的有效日期（選填）</label><input id="stk_exp" data-dclr type="date"></div>':''),
     function(){
       let nq=null;
       if(askQ){ const q=parseFloat(($("stk_qn")||{}).value); if(!(q>=0)){ toast("請填買到後的數量，例如 6"); return; } nq=q; }
@@ -3334,7 +3335,7 @@ function openRecordForm(rec, presets, asCopy){
         '<div class="field"><label>數量</label><input id="rec_qty" type="number" min="1" value="'+(r.qty||1)+'"></div>'+
       '</div>'+
       '<div class="toggle-row" id="rec_orderedbox"><span>🚚 已下單，等待到貨</span><label class="switch"><input type="checkbox" id="rec_ordered"'+(r.ordered?" checked":"")+'><span class="slider"></span></label></div>'+
-      '<div class="field" id="rec_etabox"'+(r.ordered?"":' style="display:none"')+'><label>預計到貨日（選填）</label><input id="rec_eta" type="date" value="'+esc(r.eta||"")+'"></div>'+
+      '<div class="field" id="rec_etabox"'+(r.ordered?"":' style="display:none"')+'><label>預計到貨日（選填）</label><input id="rec_eta" data-dclr type="date" value="'+esc(r.eta||"")+'"></div>'+
     '</div>'+
 
     // ── 何時：開始 / 結束 / 時間 收在同一塊 ──
@@ -3372,7 +3373,7 @@ function openRecordForm(rec, presets, asCopy){
     '<button type="button" class="more-toggle" id="rec_moretoggle">＋ 更多選項<span class="more-dot" id="rec_moredot"></span></button>'+
     '<div class="morebox" id="rec_morebox" style="display:none">'+
       '<div id="rec_shopmore"><div class="field" id="rec_stkexpbox"><label id="rec_stkexplabel">有效期限（選填）</label>'+
-        '<input id="rec_stkexp" type="date" value="'+esc(r.stkExp||"")+'">'+
+        '<input id="rec_stkexp" data-dclr type="date" value="'+esc(r.stkExp||"")+'">'+
         '<input id="rec_stkwar" type="number" min="0" step="0.5" inputmode="decimal" placeholder="保固幾年（選填）" value="'+esc(r.stkWar||"")+'" style="display:none"></div></div>'+
       '<div id="rec_amountbox"'+(isShop?' style="display:none"':'')+'><div class="field"><label>金額（選填）</label>'+
         '<input id="rec_amount" type="number" inputmode="numeric" value="'+(r.amount!=null?r.amount:"")+'" placeholder="例如 1200"></div></div>'+
@@ -4767,6 +4768,14 @@ function wireDatePh(root){          // 手機的空白日期欄看不出是什�
   });
   if(!root._dphOn){ root._dphOn=true; root.addEventListener("click", function(){ setTimeout(function(){ root._dph.forEach(function(f){ f(); }); },0); }); }
 }
+function wireDateClear(root){       // 選填的日期：有選日期時，右上角出現「✕ 清除」（有些手機的日曆沒有清除鈕）
+  root.querySelectorAll('input[data-dclr]').forEach(function(inp){
+    const box=inp.closest(".field"); if(!box) return; box.style.position="relative";
+    const b=document.createElement("button"); b.type="button"; b.className="dclr"; b.textContent="✕ 清除"; inp.after(b);
+    const show=function(){ b.hidden=!inp.value; }; ["input","change"].forEach(function(e){ inp.addEventListener(e,show); });
+    b.addEventListener("click", function(){ inp.value=""; inp.dispatchEvent(new Event("change",{bubbles:true})); }); show();
+  });
+}
 function openSheet(title, innerHTML, onSave, onDelete, saveLabel){
   const root=$("modalRoot");
   var isView = !onSave;                       // 沒有儲存動作 = 純看的
@@ -4780,7 +4789,7 @@ function openSheet(title, innerHTML, onSave, onDelete, saveLabel){
       '<h3 style="margin:0 0 14px;font-size:16px">'+esc(title)+'</h3>'+
       innerHTML+ acts +
     '</div></div>';
-  wireDatePh(root);
+  wireDatePh(root); wireDateClear(root);
   if(isView){ var _c=$("sheetClose"); if(_c) _c.addEventListener("click", closeSheet); }
   else {
     $("sheetCancel").addEventListener("click", closeSheet);
